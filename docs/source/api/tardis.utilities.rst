@@ -24,6 +24,5 @@ Submodules
    tardis.utilities.asyncbulkcall
    tardis.utilities.asynccachemap
    tardis.utilities.attributedict
-   tardis.utilities.pipeline
    tardis.utilities.staticmapping
    tardis.utilities.utils
