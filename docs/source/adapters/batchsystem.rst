@@ -220,5 +220,4 @@ Available configuration options
 .. content-tabs:: left-col
 
     Your favorite batch system is currently not supported?
-    Please, have a look at
-    :ref:`how to contribute.<ref_contribute_batch_system_adapter>`
+    Please, have a look at how to contribute.
