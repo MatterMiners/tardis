@@ -58,6 +58,11 @@ extensions = [
     "sphinx.ext.autosectionlabel",
 ]
 
+# Many pages repeat section titles (changelog "Fixed", "Available configuration
+# options", apidoc "Submodules"). All cross references use explicit labels,
+# so the duplicate automatic labels are not needed.
+suppress_warnings = ["autosectionlabel.*"]
+
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
 
