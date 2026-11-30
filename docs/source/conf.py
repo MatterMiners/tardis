@@ -179,4 +179,5 @@ texinfo_documents = [
 intersphinx_mapping = {
     "python": ("https://docs.python.org/", None),
     "cobald": ("https://cobald.readthedocs.io/en/stable", None),
+    "sqlalchemy": ("https://docs.sqlalchemy.org/en/21/", None),
 }
