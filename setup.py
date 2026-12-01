@@ -17,7 +17,7 @@ REST_REQUIRES = [
     "fastapi>=0.132.0",
     "sqlalchemy[asyncio]>=2.0",
     "aiosqlite>=0.20.0",
-    "uvicorn[standard]",
+    "uvicorn[standard]>=0.29.0",
     "typer",
     "bcrypt",
     "python-multipart",

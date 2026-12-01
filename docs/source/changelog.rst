@@ -17,6 +17,7 @@ Added
 Changed
 -------
 
+* Remove the uvicorn KeyboardInterrupt workaround of the REST API
 * Migrate TARDIS to pydantic 2
 * REST API users are stored in a database and managed with the new ``tardis-rest-admin`` CLI
 
