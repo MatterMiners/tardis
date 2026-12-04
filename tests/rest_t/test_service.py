@@ -18,11 +18,9 @@ class TestRestService(TestCase):
 
         mocked_server.reset_mock()
 
-        # Mocking the server means that all its attributes are set, including
-        # the "I got killed by SIGINT" flag, which triggers its shutdown heuristic.
-        with self.assertRaises(KeyboardInterrupt):
-            asyncio.run(self.rest_service.run())
+        asyncio.run(self.rest_service.run())
         mocked_server.assert_called_with(config=self.rest_service._config)
+        mocked_server().serve.assert_awaited_once_with()
 
     def test_user_db_property(self):
         self.assertEqual(

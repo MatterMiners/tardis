@@ -1,0 +1,9 @@
+category: changed
+summary: "Remove the uvicorn KeyboardInterrupt workaround of the REST API"
+description: |
+  uvicorn 0.29.0 restores the original signal handlers when the server shuts
+  down and raises the captured signals again, so a ``KeyboardInterrupt`` is no
+  longer suppressed. The workaround in the REST service has been removed and
+  uvicorn 0.29.0 is now the minimum required version.
+issues:
+- 340
