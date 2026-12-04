@@ -1,0 +1,182 @@
+from cobald.daemon.core.config import add_constructor_plugins
+
+from tardis.configuration.configuration import Configuration
+from tardis.resources.poolfactory import create_composite_pool
+from tardis.rest.app.cli import app as cli_app
+from tardis.rest.service import RestService
+from tardis.utilities.executors.shellexecutor import ShellExecutor
+from tardis.utilities.executors.sshexecutor import DupingSSHExecutor, SSHExecutor
+from tardis.utilities.simulators.periodicvalue import PeriodicValue
+from tardis.utilities.simulators.randomgauss import RandomGauss
+
+from importlib.metadata import entry_points
+from unittest import TestCase
+
+import os
+import re
+import subprocess
+import sysconfig
+import yaml
+
+YAML_CONSTRUCTORS_GROUP = "cobald.config.yaml_constructors"
+SECTIONS_GROUP = "cobald.config.sections"
+CONSOLE_SCRIPTS_GROUP = "console_scripts"
+
+EXPECTED_YAML_CONSTRUCTORS = {
+    "TardisPoolFactory": create_composite_pool,
+    "TardisPeriodicValue": PeriodicValue,
+    "TardisRandomGauss": RandomGauss,
+    "TardisRestApi": RestService,
+    "TardisDupingSSHExecutor": DupingSSHExecutor,
+    "TardisSSHExecutor": SSHExecutor,
+    "TardisShellExecutor": ShellExecutor,
+}
+
+NOT_INSTALLED_HINT = (
+    "entry points of cobald-tardis not found, "
+    "install the package (pip install -e .) before running the tests"
+)
+
+
+DISTRIBUTION_NAME = "cobald-tardis"
+
+
+def normalize(name):
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def get_entry_points(group):
+    """
+    Return the entry points of ``group`` provided by cobald-tardis
+
+    Entry points of other distributions (cobald itself, third-party plugins)
+    share the same groups and are ignored.
+    """
+    return [
+        entry
+        for entry in entry_points(group=group)
+        if normalize(entry.dist.name) == DISTRIBUTION_NAME
+    ]
+
+
+class TestYAMLConstructorEntryPoints(TestCase):
+    """
+    Tests for the YAML tags that TARDIS registers in ``setup.py``.
+
+    COBalD discovers the tags through the entry point group
+    ``cobald.config.yaml_constructors`` in the package metadata. These tests
+    therefore need an installed package, as provided by ``pip install -e .``
+    or by tox.
+    """
+
+    def setUp(self):
+        self.entry_points = {
+            entry.name: entry for entry in get_entry_points(YAML_CONSTRUCTORS_GROUP)
+        }
+
+    def test_registered(self):
+        names = [entry.name for entry in get_entry_points(YAML_CONSTRUCTORS_GROUP)]
+        self.assertTrue(names, NOT_INSTALLED_HINT)
+        self.assertEqual(len(names), len(set(names)), f"duplicate tags: {names}")
+        self.assertEqual(set(names), EXPECTED_YAML_CONSTRUCTORS.keys())
+
+    def test_targets(self):
+        for name, target in EXPECTED_YAML_CONSTRUCTORS.items():
+            with self.subTest(name=name):
+                self.assertIn(name, self.entry_points, NOT_INSTALLED_HINT)
+                self.assertIs(self.entry_points[name].load(), target)
+
+    def test_construction_by_yaml(self):
+        # use a dedicated loader, since add_constructor_plugins modifies the
+        # loader class it is given; derive it from SafeLoader rather than
+        # COBalDLoader, so that it cannot inherit tags registered elsewhere
+        class Loader(yaml.SafeLoader):
+            pass
+
+        add_constructor_plugins(YAML_CONSTRUCTORS_GROUP, Loader)
+
+        self.assertTrue(
+            {f"!{name}" for name in EXPECTED_YAML_CONSTRUCTORS}.issubset(
+                Loader.yaml_constructors
+            ),
+            NOT_INSTALLED_HINT,
+        )
+
+        # !TardisPoolFactory is left out, since it needs a complete site
+        # configuration; its target is checked in test_targets
+        content = yaml.load(
+            """
+            periodic_value: !TardisPeriodicValue
+                period: 3600
+                amplitude: 0.5
+                offset: 0.5
+                phase: 0
+            random_gauss: !TardisRandomGauss
+                mu: 0.0
+                sigma: 1.0
+                seed: 42
+            rest_api: !TardisRestApi
+                user_db_url: sqlite:///unused.db
+            ssh_executor: !TardisSSHExecutor
+                host: login.dorie.somewherein.de
+                username: clown
+            duping_ssh_executor: !TardisDupingSSHExecutor
+                host: login.dorie.somewherein.de
+                username: clown
+                wrapper: /bin/sh
+            shell_executor: !TardisShellExecutor
+            """,
+            Loader=Loader,
+        )
+
+        self.assertIsInstance(content["periodic_value"], PeriodicValue)
+        self.assertIsInstance(content["random_gauss"], RandomGauss)
+        self.assertIsInstance(content["rest_api"], RestService)
+        self.assertEqual(content["rest_api"].user_db_url, "sqlite:///unused.db")
+        # DupingSSHExecutor is a subclass of SSHExecutor, so compare exact types
+        self.assertIs(type(content["ssh_executor"]), SSHExecutor)
+        self.assertIs(type(content["duping_ssh_executor"]), DupingSSHExecutor)
+        self.assertIsInstance(content["shell_executor"], ShellExecutor)
+
+
+class TestConsoleScriptEntryPoints(TestCase):
+    """
+    Tests for the console scripts that TARDIS registers in ``setup.py``.
+
+    The installer generates the scripts from the entry point group
+    ``console_scripts`` in the package metadata. These tests therefore need an
+    installed package, as provided by ``pip install -e .`` or by tox.
+    """
+
+    def test_registered(self):
+        entries = get_entry_points(CONSOLE_SCRIPTS_GROUP)
+        self.assertEqual(
+            [entry.name for entry in entries], ["tardis-rest-admin"], NOT_INSTALLED_HINT
+        )
+        self.assertIs(entries[0].load(), cli_app)
+
+    def test_tardis_rest_admin_help(self):
+        # call the generated script itself, which is not necessarily on PATH
+        script = os.path.join(sysconfig.get_path("scripts"), "tardis-rest-admin")
+        self.assertTrue(os.path.isfile(script), NOT_INSTALLED_HINT)
+        result = subprocess.run(
+            [script, "--help"], capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("TARDIS REST API user management", result.stdout)
+
+
+class TestSectionEntryPoints(TestCase):
+    """
+    Tests for the ``tardis`` configuration section that TARDIS registers in
+    ``setup.py``.
+
+    COBalD discovers the section through the entry point group
+    ``cobald.config.sections`` in the package metadata. These tests therefore
+    need an installed package, as provided by ``pip install -e .`` or by tox.
+    """
+
+    def test_tardis_section(self):
+        entries = get_entry_points(SECTIONS_GROUP)
+        self.assertEqual([entry.name for entry in entries], ["tardis"])
+        self.assertIs(entries[0].load(), Configuration)
