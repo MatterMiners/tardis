@@ -2,6 +2,7 @@ from cobald.daemon.core.config import add_constructor_plugins
 
 from tardis.configuration.configuration import Configuration
 from tardis.resources.poolfactory import create_composite_pool
+from tardis.rest.app.cli import app as cli_app
 from tardis.rest.service import RestService
 from tardis.utilities.executors.shellexecutor import ShellExecutor
 from tardis.utilities.executors.sshexecutor import DupingSSHExecutor, SSHExecutor
@@ -11,11 +12,15 @@ from tardis.utilities.simulators.randomgauss import RandomGauss
 from importlib.metadata import entry_points
 from unittest import TestCase
 
+import os
 import re
+import subprocess
+import sysconfig
 import yaml
 
 YAML_CONSTRUCTORS_GROUP = "cobald.config.yaml_constructors"
 SECTIONS_GROUP = "cobald.config.sections"
+CONSOLE_SCRIPTS_GROUP = "console_scripts"
 
 EXPECTED_YAML_CONSTRUCTORS = {
     "TardisPoolFactory": create_composite_pool,
@@ -132,6 +137,33 @@ class TestYAMLConstructorEntryPoints(TestCase):
         self.assertIs(type(content["ssh_executor"]), SSHExecutor)
         self.assertIs(type(content["duping_ssh_executor"]), DupingSSHExecutor)
         self.assertIsInstance(content["shell_executor"], ShellExecutor)
+
+
+class TestConsoleScriptEntryPoints(TestCase):
+    """
+    Tests for the console scripts that TARDIS registers in ``setup.py``.
+
+    The installer generates the scripts from the entry point group
+    ``console_scripts`` in the package metadata. These tests therefore need an
+    installed package, as provided by ``pip install -e .`` or by tox.
+    """
+
+    def test_registered(self):
+        entries = get_entry_points(CONSOLE_SCRIPTS_GROUP)
+        self.assertEqual(
+            [entry.name for entry in entries], ["tardis-rest-admin"], NOT_INSTALLED_HINT
+        )
+        self.assertIs(entries[0].load(), cli_app)
+
+    def test_tardis_rest_admin_help(self):
+        # call the generated script itself, which is not necessarily on PATH
+        script = os.path.join(sysconfig.get_path("scripts"), "tardis-rest-admin")
+        self.assertTrue(os.path.isfile(script), NOT_INSTALLED_HINT)
+        result = subprocess.run(
+            [script, "--help"], capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("TARDIS REST API user management", result.stdout)
 
 
 class TestSectionEntryPoints(TestCase):
