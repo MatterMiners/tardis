@@ -1,0 +1,15 @@
+category: added
+summary: "Added all-contributors configuration and contributor list"
+description: |
+  Contributors are currently managed by the `contributors` pre-commit hook,
+  which generates the plain-text `CONTRIBUTORS` file. This adds an
+  `.all-contributorsrc` and a rendered contributor table to the README, built
+  from the GitHub contributors API so the logins and avatars are exact.
+
+  The `contributors` hook is deliberately left in place: retiring it and
+  installing the all-contributors bot are repository-level decisions, so this
+  change is additive and can be reverted on its own.
+issues:
+- 200
+pull requests: []
+version: 0.6.0
