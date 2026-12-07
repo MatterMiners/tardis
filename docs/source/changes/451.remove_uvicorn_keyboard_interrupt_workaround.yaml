@@ -5,5 +5,7 @@ description: |
   down and raises the captured signals again, so a ``KeyboardInterrupt`` is no
   longer suppressed. The workaround in the REST service has been removed and
   uvicorn 0.29.0 is now the minimum required version.
+pull requests:
+- 451
 issues:
 - 340

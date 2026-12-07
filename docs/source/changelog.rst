@@ -1,4 +1,4 @@
-.. Created by changelog.py at 2026-12-03, command
+.. Created by changelog.py at 2026-12-07, command
    '/Users/giffler/.cache/pre-commit/repoojtbdlhs/py_env-python3.14/bin/changelog docs/source/changes compile --categories Added Changed Fixed Security Deprecated --output=docs/source/changelog.rst'
    based on the format of 'https://keepachangelog.com/'
 
@@ -6,7 +6,7 @@
 CHANGELOG
 #########
 
-[Unreleased] - 2026-12-03
+[Unreleased] - 2026-12-07
 =========================
 
 Added
@@ -17,8 +17,8 @@ Added
 Changed
 -------
 
-* Remove the uvicorn KeyboardInterrupt workaround of the REST API
 * Migrate TARDIS to pydantic 2
+* Remove the uvicorn KeyboardInterrupt workaround of the REST API
 * REST API users are stored in a database and managed with the new ``tardis-rest-admin`` CLI
 
 Fixed
