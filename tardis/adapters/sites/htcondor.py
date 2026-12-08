@@ -222,8 +222,7 @@ class HTCondorAdapterConfigurationModel(SiteAdapterBaseModel):
     configuration
     """
 
-    # look up ShellExecutor at runtime, so that it can be patched in tests
-    executor: Executor = Field(default_factory=lambda: ShellExecutor())
+    executor: Executor = Field(default_factory=ShellExecutor)
     bulk_size: PositiveInt = 100
     bulk_delay: PositiveFloat = 1.0
 

@@ -4,6 +4,7 @@ from tardis.exceptions.tardisexceptions import TardisError
 from tardis.exceptions.tardisexceptions import TardisResourceStatusUpdateFailed
 from tardis.interfaces.siteadapter import ResourceStatus
 from tardis.utilities.attributedict import AttributeDict
+from tardis.utilities.executors.shellexecutor import ShellExecutor
 from tests.utilities.utilities import mock_executor_run_command
 
 
@@ -170,10 +171,8 @@ class TestHTCondorSiteAdapter(TestCase):
         # defaults
         for option in ("executor", "bulk_size", "bulk_delay"):
             self.config.TestSite.pop(option, None)
-        self.mock_executor.reset_mock()
         adapter = create_adapter()
-        self.mock_executor.assert_called_once_with()
-        self.assertIs(adapter.configuration.executor, self.mock_executor.return_value)
+        self.assertIsInstance(adapter.configuration.executor, ShellExecutor)
         self.assertEqual(adapter.configuration.bulk_size, 100)
         self.assertEqual(adapter.configuration.bulk_delay, 1.0)
 
