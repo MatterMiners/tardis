@@ -67,7 +67,8 @@ Available configuration options
     The site specific configuration is validated when the site adapter is created. Each machine type listed in
     `MachineTypes` needs an entry in `MachineTypeConfiguration` and in `MachineMetaData`. Missing required options,
     values of the wrong type and invalid URLs stop `TARDIS` with an error message. Defaults of optional options are
-    filled in. Options not documented for a site adapter are passed on unchanged, unless stated otherwise.
+    filled in. Options not documented for a site adapter are passed on unchanged, unless stated otherwise, but a
+    warning is logged, since they are probably misspelled or no longer used.
 
 .. container:: content-tabs right-col
 
@@ -204,8 +205,6 @@ Available adapter configuration options
     +----------------+-----------------------------------------------------------------------------------+-----------------+
     | Option         | Short Description                                                                 | Requirement     |
     +================+===================================================================================+=================+
-    | max_age        | The result of the `condor_status` call is cached for `max_age` in minutes.        |  **Required**   |
-    +----------------+-----------------------------------------------------------------------------------+-----------------+
     | bulk_size      | Maximum number of jobs to handle per bulk invocation of a condor tool.            |  **Optional**   |
     +                +                                                                                   +                 +
     |                | Default: 100                                                                      |                 |
@@ -261,7 +260,6 @@ Available machine type configuration options
             quota: 462
 
         TOPAS:
-          max_age: 1
           MachineTypes:
             - wholenode
             - remotenode
@@ -516,7 +514,7 @@ Available adapter configuration options
     +                +                                                                                             +                 +
     |                | Default: 1.0                                                                                |                 |
     +----------------+---------------------------------------------------------------------------------------------+-----------------+
-    | StartUpCommand | The command executed in the batch job. (**Deprecated:** Moved to MachineTypeConfiguration!) |  **Deprecated** |
+    | StartupCommand | The command executed in the batch job. (**Deprecated:** Moved to MachineTypeConfiguration!) |  **Deprecated** |
     +----------------+---------------------------------------------------------------------------------------------+-----------------+
     | executor       | The |executor| used to run submission and further calls to the Moab batch system.           |  **Optional**   |
     +                +                                                                                             +                 +
