@@ -4,6 +4,7 @@ from simple_rest_client.exceptions import AuthError
 from simple_rest_client.exceptions import ClientError
 from aiohttp import ClientConnectionError
 from aiohttp import ContentTypeError
+from pydantic import ConfigDict, model_validator
 
 from tardis.exceptions.tardisexceptions import TardisAuthError
 from tardis.exceptions.tardisexceptions import TardisDroneCrashed
@@ -12,6 +13,8 @@ from tardis.exceptions.tardisexceptions import TardisTimeout
 from tardis.exceptions.tardisexceptions import TardisResourceStatusUpdateFailed
 from tardis.interfaces.siteadapter import ResourceStatus
 from tardis.interfaces.siteadapter import SiteAdapter
+from tardis.interfaces.siteadapter import SiteAdapterBaseModel
+from tardis.interfaces.siteadapter import HttpUrlStr
 from tardis.utilities.attributedict import AttributeDict
 from tardis.utilities.staticmapping import StaticMapping
 
@@ -19,18 +22,76 @@ from tardis.utilities.staticmapping import StaticMapping
 from asyncio import TimeoutError
 from contextlib import contextmanager
 from functools import partial
+from typing import ClassVar, Optional
 
 import logging
 
 logger = logging.getLogger("cobald.runtime.tardis.adapters.sites.openstack")
 
 
+class OpenStackAdapterConfigurationModel(SiteAdapterBaseModel):
+    """
+    pydantic model for the input validation of the OpenStack site adapter
+    configuration. Either password or application credential authentication
+    has to be configured, but not both. Unknown options are rejected.
+    """
+
+    auth_url: HttpUrlStr
+    username: Optional[str] = None
+    password: Optional[str] = None
+    project_name: Optional[str] = None
+    user_domain_name: Optional[str] = None
+    project_domain_name: Optional[str] = None
+    application_credential_id: Optional[str] = None
+    application_credential_secret: Optional[str] = None
+
+    model_config = ConfigDict(extra="forbid")
+
+    password_options: ClassVar[tuple[str, ...]] = (
+        "username",
+        "password",
+        "project_name",
+        "user_domain_name",
+        "project_domain_name",
+    )
+    application_credential_options: ClassVar[tuple[str, ...]] = (
+        "application_credential_id",
+        "application_credential_secret",
+    )
+
+    @model_validator(mode="after")
+    def validate_authentication(self) -> "OpenStackAdapterConfigurationModel":
+        def is_complete(options: tuple[str, ...]) -> bool:
+            return all(getattr(self, option) is not None for option in options)
+
+        def is_empty(options: tuple[str, ...]) -> bool:
+            return all(getattr(self, option) is None for option in options)
+
+        use_password = is_complete(self.password_options) and is_empty(
+            self.application_credential_options
+        )
+        use_application_credential = is_complete(
+            self.application_credential_options
+        ) and is_empty(self.password_options)
+
+        if not (use_password or use_application_credential):
+            raise ValueError(
+                "OpenStackAdapter requires either all of "
+                f"{', '.join(self.password_options)} or all of "
+                f"{', '.join(self.application_credential_options)} to be set, "
+                "but not both."
+            )
+        return self
+
+
 class OpenStackAdapter(SiteAdapter):
+    _configuration_validation_model = OpenStackAdapterConfigurationModel
+
     def __init__(self, machine_type: str, site_name: str):
         self._machine_type = machine_type
         self._site_name = site_name
 
-        try:
+        if self.configuration.application_credential_id is None:
             auth = AuthPassword(
                 auth_url=self.configuration.auth_url,
                 username=self.configuration.username,
@@ -39,7 +100,7 @@ class OpenStackAdapter(SiteAdapter):
                 user_domain_name=self.configuration.user_domain_name,
                 project_domain_name=self.configuration.project_domain_name,
             )
-        except AttributeError:
+        else:
             auth = AuthPassword(
                 auth_url=self.configuration.auth_url,
                 application_credential_id=self.configuration.application_credential_id,

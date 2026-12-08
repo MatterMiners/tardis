@@ -10,6 +10,7 @@ from tardis.interfaces.siteadapter import ResourceStatus
 from aiohttp import ClientConnectionError
 from aiohttp import ContentTypeError
 from simple_rest_client.exceptions import AuthError
+from pydantic import ValidationError
 from simple_rest_client.exceptions import ClientError
 
 from unittest import TestCase
@@ -90,9 +91,19 @@ class TestOpenStackAdapter(TestCase):
     def tearDown(self):
         self.mock_openstack_api.reset_mock()
 
-    def test_auth_setup(self):
+    @patch("tardis.adapters.sites.openstack.AuthPassword")
+    def test_auth_setup(self, mock_auth_password):
         # test auth with username, password, etc.
         OpenStackAdapter(machine_type="test2large", site_name="TestSite")
+        mock_auth_password.assert_called_once_with(
+            auth_url="https://test.nova.client.local",
+            username="TestUser",
+            password="test123",
+            project_name="TestProject",
+            user_domain_name="TestDomain",
+            project_domain_name="TestProjectDomain",
+        )
+        mock_auth_password.reset_mock()
 
         for key in (
             "username",
@@ -107,6 +118,57 @@ class TestOpenStackAdapter(TestCase):
         self.config.TestSite["application_credential_secret"] = "TestAppSecret"
         # test auth with application credentials
         OpenStackAdapter(machine_type="test2large", site_name="TestSite")
+        mock_auth_password.assert_called_once_with(
+            auth_url="https://test.nova.client.local",
+            application_credential_id="TestAppId",
+            application_credential_secret="TestAppSecret",
+        )
+
+    def test_configuration_validation(self):
+        def assert_invalid(message):
+            with self.assertRaisesRegex(ValidationError, message):
+                OpenStackAdapter(machine_type="test2large", site_name="TestSite")
+
+        password_config = AttributeDict(self.config.TestSite)
+
+        # unknown options are rejected
+        self.config.TestSite["unknown_option"] = "abc"
+        assert_invalid("unknown_option")
+
+        for auth_url in (None, "no_url", "ftp://test.nova.client.local"):
+            self.config.TestSite = AttributeDict(password_config, auth_url=auth_url)
+            assert_invalid("auth_url")
+
+        # incomplete password authentication
+        for key in ("username", "password", "project_domain_name"):
+            self.config.TestSite = AttributeDict(password_config)
+            del self.config.TestSite[key]
+            assert_invalid("requires either all of")
+
+        # mixed password and application credential authentication
+        self.config.TestSite = AttributeDict(
+            password_config, application_credential_id="TestAppId"
+        )
+        assert_invalid("requires either all of")
+
+        # incomplete application credential authentication
+        application_credential_config = AttributeDict(
+            {
+                key: value
+                for key, value in password_config.items()
+                if key
+                not in (
+                    "username",
+                    "password",
+                    "project_name",
+                    "user_domain_name",
+                    "project_domain_name",
+                )
+            },
+            application_credential_id="TestAppId",
+        )
+        self.config.TestSite = application_credential_config
+        assert_invalid("requires either all of")
 
     def test_deploy_resource(self):
         self.assertEqual(
