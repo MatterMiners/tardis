@@ -57,6 +57,8 @@ class TestOpenStackAdapter(TestCase):
             ),
         )
 
+        OpenStackAdapter.refresh_configuration()
+
         openstack_api = self.mock_openstack_api.return_value
         openstack_api.init_api = AsyncMock(return_value=None)
 

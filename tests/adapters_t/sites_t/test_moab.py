@@ -8,7 +8,7 @@ from tardis.utilities.attributedict import AttributeDict
 from tests.utilities.utilities import mock_executor_run_command
 
 from unittest import TestCase
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import call, patch
 
 from datetime import datetime
 from warnings import filterwarnings
@@ -140,7 +140,9 @@ class TestMoabAdapter(TestCase):
     def setUpClass(cls):
         cls.mock_config_patcher = patch("tardis.interfaces.siteadapter.Configuration")
         cls.mock_config = cls.mock_config_patcher.start()
-        cls.mock_executor_patcher = patch("tardis.adapters.sites.moab.ShellExecutor")
+        cls.mock_executor_patcher = patch(
+            "tardis.adapters.sites.moab.ShellExecutor", autospec=True
+        )
         cls.mock_executor = cls.mock_executor_patcher.start()
 
     @classmethod
@@ -150,20 +152,15 @@ class TestMoabAdapter(TestCase):
 
     def setUp(self):
         config = self.mock_config.return_value
-        config.TestSite = MagicMock(
-            spec=[
-                "MachineMetaData",
-                "StatusUpdate",
-                "MachineTypeConfiguration",
-                "executor",
-            ]
+        config.TestSite = AttributeDict(
+            MachineTypes=["test2large"],
+            MachineMetaData=self.machine_meta_data,
+            MachineTypeConfiguration=self.machine_type_configuration,
+            executor=self.mock_executor.return_value,
+            bulk_delay=0.01,
         )
         self.test_site_config = config.TestSite
-        self.test_site_config.MachineMetaData = self.machine_meta_data
-        self.test_site_config.StatusUpdate = 10
-        self.test_site_config.MachineTypeConfiguration = self.machine_type_configuration
-        self.test_site_config.executor = self.mock_executor.return_value
-        self.test_site_config.bulk_delay = 0.01
+        MoabAdapter.refresh_configuration()
 
         self.moab_adapter = MoabAdapter(machine_type="test2large", site_name="TestSite")
 
@@ -257,6 +254,7 @@ class TestMoabAdapter(TestCase):
                 long=AttributeDict(timeout=60),
             )
         )
+        self.moab_adapter.refresh_configuration()
 
         asyncio.run(
             self.moab_adapter.deploy_resource(

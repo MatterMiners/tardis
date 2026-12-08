@@ -1,16 +1,91 @@
 from ..configuration.configuration import Configuration
-from ..utilities.attributedict import AttributeDict
+from ..utilities.attributedict import AttributeDict, convert_to_attribute_dict
 from ..utilities.utils import machine_meta_data_translation
 
 from abc import ABCMeta, abstractmethod
 from enum import Enum
 from functools import lru_cache
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-from typing import Annotated, Optional
+from pydantic import (
+    AfterValidator,
+    AnyHttpUrl,
+    AnyUrl,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictFloat,
+    StrictInt,
+    TypeAdapter,
+    field_validator,
+    model_validator,
+)
+from typing import Annotated, Any, Callable, ClassVar, Optional
 
 import logging
 
 logger = logging.getLogger("cobald.runtime.tardis.interfaces.site")
+
+
+def _url_validator(url_type: type) -> Callable[[str], str]:
+    """
+    Create a validator that checks a URL, but returns the original string.
+    pydantic URL types are not strings and normalise the URL (for example,
+    they add a trailing slash), which the client libraries do not expect.
+    """
+    type_adapter = TypeAdapter(url_type)
+
+    def validate(url: str) -> str:
+        type_adapter.validate_python(url)
+        return url
+
+    return validate
+
+
+UrlStr = Annotated[str, AfterValidator(_url_validator(AnyUrl))]
+HttpUrlStr = Annotated[str, AfterValidator(_url_validator(AnyHttpUrl))]
+
+
+class MachineMetaDataModel(BaseModel):
+    """
+    pydantic BaseModel for the input validation of the MachineMetaData of a
+    single MachineType. Cores and Memory are required. Further resources, like
+    Disk, are optional, but have to be numbers as well, since they are
+    translated into the units of the overlay batch system.
+    """
+
+    Cores: StrictInt
+    Memory: StrictInt | StrictFloat
+    __pydantic_extra__: dict[str, StrictInt | StrictFloat]
+
+    model_config = ConfigDict(extra="allow")
+
+
+class SiteAdapterBaseModel(BaseModel):
+    """
+    pydantic BaseModel for the input validation of the site adapter
+    configuration. Site adapters derive their configuration models from it.
+    Options not defined in the model are passed on unchanged.
+    """
+
+    MachineTypes: list[str]
+    MachineTypeConfiguration: dict[str, Optional[dict[str, Any]]]
+    MachineMetaData: dict[str, MachineMetaDataModel]
+
+    model_config = ConfigDict(extra="allow", arbitrary_types_allowed=True)
+
+    @model_validator(mode="after")
+    def validate_machine_types(self) -> "SiteAdapterBaseModel":
+        """
+        Validate that MachineTypeConfiguration and MachineMetaData are
+        available for each MachineType defined.
+        """
+        for machine_type in self.MachineTypes:
+            for config_block in ("MachineTypeConfiguration", "MachineMetaData"):
+                if machine_type not in getattr(self, config_block):
+                    raise ValueError(
+                        f"You have to specify {config_block} for MachineType "
+                        f"{machine_type}."
+                    )
+        return self
 
 
 class SiteConfigurationModel(BaseModel):
@@ -53,13 +128,26 @@ class SiteAdapter(metaclass=ABCMeta):
     opportunistic resources.
     """
 
+    #: pydantic model used to validate the site adapter specific configuration.
+    #: Site adapters with own configuration options override it.
+    _configuration_validation_model: ClassVar[type[SiteAdapterBaseModel]] = (
+        SiteAdapterBaseModel
+    )
+
     @property
+    @lru_cache(maxsize=16)
     def configuration(self) -> AttributeDict:
         """
-        Property to provide access to SiteAdapter specific configuration.
-        :return: returns the Site Adapter specific configuration
+        Property to provide access to SiteAdapter specific configuration. The
+        configuration is validated using the ``_configuration_validation_model``
+        of the site adapter. Defaults of optional options are filled in.
+        :return: returns the validated Site Adapter specific configuration
         """
-        return getattr(Configuration(), self.site_name)
+        configuration = getattr(Configuration(), self.site_name)
+        validated_configuration = self._configuration_validation_model.model_validate(
+            configuration
+        )
+        return convert_to_attribute_dict(validated_configuration.model_dump())
 
     @abstractmethod
     async def deploy_resource(
@@ -236,6 +324,18 @@ class SiteAdapter(metaclass=ABCMeta):
                 return AttributeDict(
                     SiteConfigurationModel(**site_configuration).model_dump()
                 )
+
+    @classmethod
+    def refresh_configuration(cls) -> None:
+        """
+        The validated configuration and site_configuration are cached. This
+        clears the caches, so that a changed configuration is read and
+        validated again.
+        """
+        # noinspection PyUnresolvedReferences
+        cls.configuration.fget.cache_clear()
+        # noinspection PyUnresolvedReferences
+        cls.site_configuration.fget.cache_clear()
 
     @property
     def site_name(self) -> str:

@@ -38,25 +38,27 @@ class TestKubernetesStackAdapter(TestCase):
 
     def setUp(self):
         config = self.mock_config.return_value
+        config.TestSite = AttributeDict(
+            # Endpoint of Kube cluster
+            host="https://127.0.0.1:443",
+            # Barer token we are going to use to authenticate
+            token="31ada4fd-adec-460c-809a-9e56ceb75269",
+            MachineTypes=["test2large"],
+            MachineTypeConfiguration=AttributeDict(
+                test2large=AttributeDict(
+                    namespace="default",
+                    image="busybox:1.26.1",
+                    args=["sleep", "3600"],
+                    hpa="True",
+                    min_replicas="1",
+                    max_replicas="2",
+                    cpu_utilization="50",
+                )
+            ),
+            MachineMetaData=AttributeDict(test2large=AttributeDict(Cores=2, Memory=4)),
+        )
         test_site_config = config.TestSite
-        # Endpoint of Kube cluster
-        test_site_config.host = "https://127.0.0.1:443"
-        # Barer token we are going to use to authenticate
-        test_site_config.token = "31ada4fd-adec-460c-809a-9e56ceb75269"
-        test_site_config.MachineTypeConfiguration = AttributeDict(
-            test2large=AttributeDict(
-                namespace="default",
-                image="busybox:1.26.1",
-                args=["sleep", "3600"],
-                hpa="True",
-                min_replicas="1",
-                max_replicas="2",
-                cpu_utilization="50",
-            )
-        )
-        test_site_config.MachineMetaData = AttributeDict(
-            test2large=AttributeDict(Cores=2, Memory=4)
-        )
+        KubernetesAdapter.refresh_configuration()
         kubernetes_api = self.mock_kubernetes_api.return_value
         kubernetes_hpa = self.mock_kubernetes_hpa.return_value
         spec = client.V1DeploymentSpec(

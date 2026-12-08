@@ -9,7 +9,7 @@ from tests.utilities.utilities import mock_executor_run_command
 
 
 from unittest import TestCase
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from warnings import filterwarnings
 
@@ -71,7 +71,9 @@ class TestSlurmAdapter(TestCase):
     def setUpClass(cls):
         cls.mock_config_patcher = patch("tardis.interfaces.siteadapter.Configuration")
         cls.mock_config = cls.mock_config_patcher.start()
-        cls.mock_executor_patcher = patch("tardis.adapters.sites.slurm.ShellExecutor")
+        cls.mock_executor_patcher = patch(
+            "tardis.adapters.sites.slurm.ShellExecutor", autospec=True
+        )
         cls.mock_executor = cls.mock_executor_patcher.start()
 
     @classmethod
@@ -81,23 +83,19 @@ class TestSlurmAdapter(TestCase):
 
     def setUp(self):
         config = self.mock_config.return_value
-        config.TestSite = MagicMock(
-            spec=[
-                "MachineMetaData",
-                "StatusUpdate",
-                "MachineTypeConfiguration",
-                "executor",
-            ]
+        config.TestSite = AttributeDict(
+            MachineTypes=["test2large"],
+            MachineMetaData=self.machine_meta_data,
+            MachineTypeConfiguration=self.machine_type_configuration,
+            executor=self.mock_executor.return_value,
+            # set to smallest positive float
+            # prevents BulkCall from blocking indefinitely on _get_bulk() when
+            # the event loop is closed before the semaphore is released by
+            # asyncio.run
+            bulk_delay=0.01,
         )
         self.test_site_config = config.TestSite
-        self.test_site_config.MachineMetaData = self.machine_meta_data
-        self.test_site_config.StatusUpdate = 10
-        self.test_site_config.MachineTypeConfiguration = self.machine_type_configuration
-        self.test_site_config.executor = self.mock_executor.return_value
-        # set to smallest positive float
-        # prevents BulkCall from blocking indefinitely on _get_bulk() when
-        # the event loop is closed before the semaphore is released by asyncio.run
-        self.test_site_config.bulk_delay = 0.01  # sys.float_info.min
+        SlurmAdapter.refresh_configuration()
 
         self.slurm_adapter = SlurmAdapter(
             machine_type="test2large", site_name="TestSite"
@@ -177,6 +175,7 @@ class TestSlurmAdapter(TestCase):
         self.mock_executor.reset_mock()
 
         self.test_site_config.MachineMetaData.test2large.Memory = 2.5
+        self.slurm_adapter.refresh_configuration()
 
         asyncio.run(self.slurm_adapter.deploy_resource(resource_attributes))
 
@@ -187,6 +186,7 @@ class TestSlurmAdapter(TestCase):
         self.mock_executor.reset_mock()
 
         self.test_site_config.MachineMetaData.test2large.Memory = 2.546372129
+        self.slurm_adapter.refresh_configuration()
 
         asyncio.run(self.slurm_adapter.deploy_resource(resource_attributes))
 

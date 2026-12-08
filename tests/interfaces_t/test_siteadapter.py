@@ -40,8 +40,87 @@ class TestSiteAdapter(TestCase):
         self.site_adapter._site_name = "TestSite"
         self.site_adapter._machine_type = "TestMachineType"
 
+    def tearDown(self) -> None:
+        SiteAdapter.refresh_configuration()
+
     def test_configuration(self):
         self.assertEqual(self.site_adapter.configuration, self.config.TestSite)
+        self.assertIsInstance(self.site_adapter.configuration, AttributeDict)
+        self.assertIsInstance(
+            self.site_adapter.configuration.MachineMetaData.TestMachineType,
+            AttributeDict,
+        )
+
+        # the validated configuration is cached
+        self.config.TestSite.unknown_option = "abc"
+        self.assertNotIn("unknown_option", self.site_adapter.configuration)
+
+        # options unknown to the validation model are passed on
+        SiteAdapter.refresh_configuration()
+        self.assertEqual(self.site_adapter.configuration.unknown_option, "abc")
+
+    def test_configuration_validation(self):
+        def assert_invalid(message):
+            SiteAdapter.refresh_configuration()
+            with self.assertRaisesRegex(ValidationError, message):
+                # noinspection PyStatementEffect
+                self.site_adapter.configuration
+
+        for config_block in (
+            "MachineTypes",
+            "MachineTypeConfiguration",
+            "MachineMetaData",
+        ):
+            value = self.config.TestSite.pop(config_block)
+            assert_invalid(config_block)
+            self.config.TestSite[config_block] = value
+
+        # each MachineType needs a MachineTypeConfiguration and MachineMetaData
+        self.config.TestSite.MachineTypes.append("UnknownMachineType")
+        assert_invalid(
+            "You have to specify MachineTypeConfiguration for MachineType "
+            "UnknownMachineType"
+        )
+        self.config.TestSite.MachineTypeConfiguration.UnknownMachineType = None
+        assert_invalid(
+            "You have to specify MachineMetaData for MachineType UnknownMachineType"
+        )
+        # an empty MachineTypeConfiguration is allowed
+        self.config.TestSite.MachineMetaData.UnknownMachineType = AttributeDict(
+            Cores=1, Memory=2
+        )
+        SiteAdapter.refresh_configuration()
+        self.assertIsNone(
+            self.site_adapter.configuration.MachineTypeConfiguration.UnknownMachineType
+        )
+
+        machine_meta_data = self.config.TestSite.MachineMetaData.TestMachineType
+        for entry in ("Cores", "Memory"):
+            value = machine_meta_data.pop(entry)
+            assert_invalid(f"MachineMetaData.TestMachineType.{entry}")
+            machine_meta_data[entry] = value
+
+        # Disk and further resources are optional, but have to be numbers
+        for entry, invalid_value in (
+            ("Cores", 1.5),
+            ("Cores", "128"),
+            ("Cores", True),
+            ("Memory", "512"),
+            ("Disk", "100"),
+            ("Foo", None),
+        ):
+            value = machine_meta_data.get(entry)
+            machine_meta_data[entry] = invalid_value
+            assert_invalid(f"MachineMetaData.TestMachineType.{entry}")
+            machine_meta_data[entry] = value
+        del machine_meta_data["Foo"]
+
+        machine_meta_data.Memory = 0.5
+        del machine_meta_data["Disk"]
+        SiteAdapter.refresh_configuration()
+        self.assertEqual(
+            self.site_adapter.machine_meta_data, AttributeDict(Cores=128, Memory=0.5)
+        )
 
     def test_deploy_resource(self):
         with self.assertRaises(NotImplementedError):
