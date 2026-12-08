@@ -8,6 +8,7 @@ from tardis.exceptions.tardisexceptions import TardisResourceStatusUpdateFailed
 from CloudStackAIO.CloudStack import CloudStackClientException
 
 from aiohttp import ClientConnectionError
+from pydantic import ValidationError
 from unittest import TestCase
 from unittest.mock import patch, AsyncMock
 
@@ -80,6 +81,23 @@ class TestCloudStackAdapter(TestCase):
 
     def tearDown(self):
         self.mock_cloudstack_api.reset_mock()
+
+    def test_configuration_validation(self):
+        self.mock_cloudstack_api.assert_called_with(
+            end_point="https://test.cloudstack.local/compute",
+            api_key="1234567890abcdef",
+            api_secret="fedcba0987654321",
+        )
+
+        for option in ("end_point", "api_key", "api_secret"):
+            value = self.config.TestSite.pop(option)
+            with self.assertRaisesRegex(ValidationError, option):
+                CloudStackAdapter(machine_type="test2large", site_name="TestSite")
+            self.config.TestSite[option] = value
+
+        self.config.TestSite.end_point = "no_url"
+        with self.assertRaisesRegex(ValidationError, "end_point"):
+            CloudStackAdapter(machine_type="test2large", site_name="TestSite")
 
     def test_deploy_resource(self):
         self.assertEqual(
