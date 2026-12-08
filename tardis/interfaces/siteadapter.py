@@ -140,13 +140,22 @@ class SiteAdapter(metaclass=ABCMeta):
         """
         Property to provide access to SiteAdapter specific configuration. The
         configuration is validated using the ``_configuration_validation_model``
-        of the site adapter. Defaults of optional options are filled in.
+        of the site adapter. Defaults of optional options are filled in. Options
+        unknown to the model are passed on, but a warning is logged, since they
+        are probably misspelled or no longer used.
         :return: returns the validated Site Adapter specific configuration
         """
         configuration = getattr(Configuration(), self.site_name)
         validated_configuration = self._configuration_validation_model.model_validate(
             configuration
         )
+        if validated_configuration.model_extra:
+            logger.warning(
+                f"The configuration of site {self.site_name} contains options "
+                f"unknown to the {self.__class__.__name__}: "
+                f"{', '.join(sorted(validated_configuration.model_extra))}. "
+                "Please check for typos."
+            )
         return convert_to_attribute_dict(validated_configuration.model_dump())
 
     @abstractmethod

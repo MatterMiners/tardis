@@ -55,9 +55,28 @@ class TestSiteAdapter(TestCase):
         self.config.TestSite.unknown_option = "abc"
         self.assertNotIn("unknown_option", self.site_adapter.configuration)
 
-        # options unknown to the validation model are passed on
+        # options unknown to the validation model are passed on with a warning
         SiteAdapter.refresh_configuration()
-        self.assertEqual(self.site_adapter.configuration.unknown_option, "abc")
+        self.config.TestSite.other_unknown_option = 123
+        with self.assertLogs(
+            logger="cobald.runtime.tardis.interfaces.site", level=logging.WARNING
+        ) as logs:
+            self.assertEqual(self.site_adapter.configuration.unknown_option, "abc")
+        self.assertEqual(
+            logs.output,
+            [
+                "WARNING:cobald.runtime.tardis.interfaces.site:The configuration of "
+                "site TestSite contains options unknown to the SiteAdapter: "
+                "other_unknown_option, unknown_option. Please check for typos."
+            ],
+        )
+
+    def test_configuration_without_unknown_options(self):
+        with self.assertNoLogs(
+            logger="cobald.runtime.tardis.interfaces.site", level=logging.WARNING
+        ):
+            # noinspection PyStatementEffect
+            self.site_adapter.configuration
 
     def test_configuration_validation(self):
         def assert_invalid(message):

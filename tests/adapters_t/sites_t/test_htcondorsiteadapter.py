@@ -135,7 +135,6 @@ class TestHTCondorSiteAdapter(TestCase):
             executor=self.mock_executor.return_value,
             bulk_size=100,
             bulk_delay=0.01,
-            max_age=10,
         )
         HTCondorAdapter.refresh_configuration()
 

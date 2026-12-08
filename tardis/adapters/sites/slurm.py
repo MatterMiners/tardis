@@ -22,7 +22,7 @@ from pydantic import Field, PositiveFloat, PositiveInt
 from asyncio import TimeoutError
 from contextlib import contextmanager
 from functools import partial
-from typing import Iterable, Mapping, Tuple
+from typing import Iterable, Mapping, Optional, Tuple
 
 import logging
 import re
@@ -96,6 +96,8 @@ class SlurmAdapterConfigurationModel(SiteAdapterBaseModel):
     executor: Executor = Field(default_factory=lambda: ShellExecutor())
     bulk_size: PositiveInt = 100
     bulk_delay: PositiveFloat = 1.0
+    # deprecated, moved to the MachineTypeConfiguration
+    StartupCommand: Optional[str] = None
 
 
 class SlurmAdapter(SiteAdapter):
@@ -108,7 +110,7 @@ class SlurmAdapter(SiteAdapter):
         try:
             self._startup_command = self.machine_type_configuration.StartupCommand
         except AttributeError:
-            if not hasattr(self.configuration, "StartupCommand"):
+            if self.configuration.StartupCommand is None:
                 raise
             warnings.warn(
                 "StartupCommand has been moved to the machine_type_configuration!",
