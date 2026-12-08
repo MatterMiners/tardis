@@ -35,7 +35,7 @@ class KubernetesMachineTypeConfigurationModel(BaseModel):
     max_replicas: Optional[PositiveInt] = None
     cpu_utilization: Optional[PositiveInt] = None
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow", hide_input_in_errors=True)
 
     @model_validator(mode="after")
     def validate_hpa(self) -> "KubernetesMachineTypeConfigurationModel":

@@ -71,6 +71,29 @@ class TestSiteAdapter(TestCase):
             ],
         )
 
+    def test_configuration_validation_hides_input(self):
+        # site configurations contain secrets, validation errors must not
+        # contain the input values
+        self.config.TestSite.api_secret = "VerySecret"
+
+        def assert_secret_hidden():
+            SiteAdapter.refresh_configuration()
+            with self.assertRaises(ValidationError) as context:
+                # noinspection PyStatementEffect
+                self.site_adapter.configuration
+            self.assertNotIn("VerySecret", str(context.exception))
+            self.assertNotIn("input_value", str(context.exception))
+
+        # error of a single field
+        machine_types = self.config.TestSite.MachineTypes
+        self.config.TestSite.MachineTypes = "VerySecret"
+        assert_secret_hidden()
+        self.config.TestSite.MachineTypes = machine_types
+
+        # error of the whole configuration
+        self.config.TestSite.MachineTypes = machine_types + ["UnknownMachineType"]
+        assert_secret_hidden()
+
     def test_configuration_without_unknown_options(self):
         with self.assertNoLogs(
             logger="cobald.runtime.tardis.interfaces.site", level=logging.WARNING

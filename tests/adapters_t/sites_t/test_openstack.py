@@ -193,6 +193,12 @@ class TestOpenStackAdapter(TestCase):
             adapter = OpenStackAdapter(machine_type="test2large", site_name="TestSite")
         self.assertEqual(adapter.configuration.unknown_option, "abc")
 
+        # a password of the wrong type is not shown in the error
+        self.config.TestSite = AttributeDict(password_config, password=987654321)
+        with self.assertRaisesRegex(ValidationError, "password") as context:
+            OpenStackAdapter(machine_type="test2large", site_name="TestSite")
+        self.assertNotIn("987654321", str(context.exception))
+
         for auth_url in (None, "no_url", "ftp://test.nova.client.local"):
             self.config.TestSite = AttributeDict(password_config, auth_url=auth_url)
             assert_invalid("auth_url")

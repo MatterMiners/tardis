@@ -56,7 +56,7 @@ class MachineMetaDataModel(BaseModel):
     Memory: StrictInt | StrictFloat
     __pydantic_extra__: dict[str, StrictInt | StrictFloat]
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow", hide_input_in_errors=True)
 
 
 class SiteAdapterBaseModel(BaseModel):
@@ -70,7 +70,11 @@ class SiteAdapterBaseModel(BaseModel):
     MachineTypeConfiguration: dict[str, Optional[dict[str, Any]]]
     MachineMetaData: dict[str, MachineMetaDataModel]
 
-    model_config = ConfigDict(extra="allow", arbitrary_types_allowed=True)
+    # site configurations contain secrets (passwords, tokens), so validation
+    # errors must not include the input values
+    model_config = ConfigDict(
+        extra="allow", arbitrary_types_allowed=True, hide_input_in_errors=True
+    )
 
     @model_validator(mode="after")
     def validate_machine_types(self) -> "SiteAdapterBaseModel":
