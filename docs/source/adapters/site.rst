@@ -67,8 +67,8 @@ Available configuration options
     The site specific configuration is validated when the site adapter is created. Each machine type listed in
     `MachineTypes` needs an entry in `MachineTypeConfiguration` and in `MachineMetaData`. Missing required options,
     values of the wrong type and invalid URLs stop `TARDIS` with an error message. Defaults of optional options are
-    filled in. Options not documented for a site adapter are passed on unchanged, unless stated otherwise, but a
-    warning is logged, since they are probably misspelled or no longer used.
+    filled in. Options not documented for a site adapter are passed on unchanged, but a warning is logged, since
+    they are probably misspelled or no longer used.
 
 .. container:: content-tabs right-col
 
@@ -447,7 +447,8 @@ Available adapter configuration options
     .. note::
         Either ``username``, ``password``, ``project_name``, ``user_domain_name`` and ``project_domain_name`` or
         ``application_credential_id`` and ``application_credential_secret`` are mandatory to authenticate against the
-        OpenStack endpoint. Mixing both is not allowed. Options not listed here are rejected.
+        OpenStack endpoint. If both are complete, ``username`` and ``password`` are used. Options of the method not
+        used are ignored and a warning is logged.
 
     All configuration entries in the `MachineTypeConfiguration` section of the machine types are
     directly added as keyword arguments to the OpenStack API `create-server` call. All available options are

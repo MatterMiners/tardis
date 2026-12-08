@@ -124,6 +124,60 @@ class TestOpenStackAdapter(TestCase):
             application_credential_secret="TestAppSecret",
         )
 
+    @patch("tardis.adapters.sites.openstack.AuthPassword")
+    def test_auth_setup_with_both_methods(self, mock_auth_password):
+        password_options = dict(
+            username="TestUser",
+            password="test123",
+            project_name="TestProject",
+            user_domain_name="TestDomain",
+            project_domain_name="TestProjectDomain",
+        )
+        logger = "cobald.runtime.tardis.adapters.sites.openstack"
+
+        # password authentication takes precedence
+        self.config.TestSite["application_credential_id"] = "TestAppId"
+        with self.assertLogs(logger=logger, level=logging.WARNING) as logs:
+            OpenStackAdapter(machine_type="test2large", site_name="TestSite")
+        mock_auth_password.assert_called_once_with(
+            auth_url="https://test.nova.client.local", **password_options
+        )
+        self.assertEqual(
+            logs.output,
+            [
+                f"WARNING:{logger}:The configuration of site TestSite contains "
+                "options for both password and application credential "
+                "authentication. Using username, password, project_name, "
+                "user_domain_name, project_domain_name, ignoring "
+                "application_credential_id."
+            ],
+        )
+        mock_auth_password.reset_mock()
+
+        # complete application credentials and leftover password options
+        del self.config.TestSite["username"]
+        del self.config.TestSite["password"]
+        self.config.TestSite["application_credential_secret"] = "TestAppSecret"
+        with self.assertLogs(logger=logger, level=logging.WARNING) as logs:
+            OpenStackAdapter(machine_type="test2large", site_name="TestSite")
+        mock_auth_password.assert_called_once_with(
+            auth_url="https://test.nova.client.local",
+            application_credential_id="TestAppId",
+            application_credential_secret="TestAppSecret",
+        )
+        self.assertIn(
+            "Using application_credential_id, application_credential_secret, "
+            "ignoring project_name, user_domain_name, project_domain_name.",
+            logs.output[0],
+        )
+
+    def test_auth_setup_without_warning(self):
+        with self.assertNoLogs(
+            logger="cobald.runtime.tardis.adapters.sites.openstack",
+            level=logging.WARNING,
+        ):
+            OpenStackAdapter(machine_type="test2large", site_name="TestSite")
+
     def test_configuration_validation(self):
         def assert_invalid(message):
             with self.assertRaisesRegex(ValidationError, message):
@@ -131,9 +185,13 @@ class TestOpenStackAdapter(TestCase):
 
         password_config = AttributeDict(self.config.TestSite)
 
-        # unknown options are rejected
+        # unknown options are passed on with a warning
         self.config.TestSite["unknown_option"] = "abc"
-        assert_invalid("unknown_option")
+        with self.assertLogs(
+            logger="cobald.runtime.tardis.interfaces.site", level=logging.WARNING
+        ):
+            adapter = OpenStackAdapter(machine_type="test2large", site_name="TestSite")
+        self.assertEqual(adapter.configuration.unknown_option, "abc")
 
         for auth_url in (None, "no_url", "ftp://test.nova.client.local"):
             self.config.TestSite = AttributeDict(password_config, auth_url=auth_url)
@@ -145,29 +203,11 @@ class TestOpenStackAdapter(TestCase):
             del self.config.TestSite[key]
             assert_invalid("requires either all of")
 
-        # mixed password and application credential authentication
+        # incomplete password and application credential authentication
         self.config.TestSite = AttributeDict(
             password_config, application_credential_id="TestAppId"
         )
-        assert_invalid("requires either all of")
-
-        # incomplete application credential authentication
-        application_credential_config = AttributeDict(
-            {
-                key: value
-                for key, value in password_config.items()
-                if key
-                not in (
-                    "username",
-                    "password",
-                    "project_name",
-                    "user_domain_name",
-                    "project_domain_name",
-                )
-            },
-            application_credential_id="TestAppId",
-        )
-        self.config.TestSite = application_credential_config
+        del self.config.TestSite["username"]
         assert_invalid("requires either all of")
 
     def test_deploy_resource(self):
