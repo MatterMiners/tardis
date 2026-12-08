@@ -56,12 +56,18 @@ Available configuration options
     * `MachineTypes` containing a SequenceNode of available machine types to be supported at the given site.
     * `MachineTypeConfiguration` a MappingNode for each machine type containing machine type specific configurations,
       details can be found below in the particular site adapter documentation.
-    * `MachineTypeMetaData` containing a MappingNode for each machine type specifying the amount of Cores, Memory and Disk
-      available
+    * `MachineMetaData` containing a MappingNode for each machine type specifying the amount of Cores, Memory and Disk
+      available. `Cores` (an integer) and `Memory` (a number) are required, further resources like `Disk` are
+      optional, but have to be numbers as well.
 
     .. note::
         The amount of memory and disk space is always specified in units of Gigabytes (GB) in `TARDIS`. The amount of
         cores is equivalent to the number of single core job slots provided by a machine.
+
+    The site specific configuration is validated when the site adapter is created. Each machine type listed in
+    `MachineTypes` needs an entry in `MachineTypeConfiguration` and in `MachineMetaData`. Missing required options,
+    values of the wrong type and invalid URLs stop `TARDIS` with an error message. Defaults of optional options are
+    filled in. Options not documented for a site adapter are passed on unchanged, unless stated otherwise.
 
 .. container:: content-tabs right-col
 
@@ -429,6 +435,8 @@ Available adapter configuration options
     +-------------------------------+---------------------------------------------------------------------+-----------------+
     | password                      | Your OpenStack API password to authenticate yourself.               |  **Optional**   |
     +-------------------------------+---------------------------------------------------------------------+-----------------+
+    | project_name                  | The name of the OpenStack project.                                  |  **Optional**   |
+    +-------------------------------+---------------------------------------------------------------------+-----------------+
     | user_domain_name              | The name of the OpenStack user domain.                              |  **Optional**   |
     +-------------------------------+---------------------------------------------------------------------+-----------------+
     | project_domain_name           | The name of the OpenStack project domain.                           |  **Optional**   |
@@ -439,9 +447,9 @@ Available adapter configuration options
     +-------------------------------+---------------------------------------------------------------------+-----------------+
 
     .. note::
-        Either ``username``, ``password`` , ``user_domain_name`` and ``project_domain_name`` or
+        Either ``username``, ``password``, ``project_name``, ``user_domain_name`` and ``project_domain_name`` or
         ``application_credential_id`` and ``application_credential_secret`` are mandatory to authenticate against the
-        OpenStack endpoint.
+        OpenStack endpoint. Mixing both is not allowed. Options not listed here are rejected.
 
     All configuration entries in the `MachineTypeConfiguration` section of the machine types are
     directly added as keyword arguments to the OpenStack API `create-server` call. All available options are
@@ -634,21 +642,25 @@ Available machine type configuration options
     +----------------+-------------------------------------------------------------------------------+-----------------+
     | Option         | Short Description                                                             | Requirement     |
     +================+===============================================================================+=================+
-    | namespace      | Namespace for pods to run in.                                                 |  **Required**   |
+    | namespace      | Namespace for pods to run in.                                                 |  **Optional**   |
+    +                +                                                                               +                 +
+    |                | Default: default                                                              |                 |
     +----------------+-------------------------------------------------------------------------------+-----------------+
     | image          | Image for the pods.                                                           |  **Required**   |
     +----------------+-------------------------------------------------------------------------------+-----------------+
     | args           | Arguments for the containers that run in your pods.                           |  **Required**   |
     +----------------+-------------------------------------------------------------------------------+-----------------+
-    | hpa            | Set True\False to enable\disable kubernetes horizontal pod autoscaler feature.|  **Required**   |
-    +----------------+-------------------------------------------------------------------------------+-----------------+
-    | min_replicas   | Minimum number of pods to scale to. (Only required when hpa is set to True)   |  **Required**   |
-    +----------------+-------------------------------------------------------------------------------+-----------------+
-    | max_replicas   | Maximum number of pods to scale to. (Only required when hpa is set to True)   |  **Required**   |
-    +----------------+-------------------------------------------------------------------------------+-----------------+
-    | cpu_utilization| Average Cpu utilization to maintain across pods of a deployment.              |  **Required**   |
+    | hpa            | Set True\False to enable\disable kubernetes horizontal pod autoscaler feature.|  **Optional**   |
     +                +                                                                               +                 +
-    |                | (Only required when hpa is set to True)                                       |                 |
+    |                | Default: False                                                                |                 |
+    +----------------+-------------------------------------------------------------------------------+-----------------+
+    | min_replicas   | Minimum number of pods to scale to. (Required when hpa is set to True)        |  **Optional**   |
+    +----------------+-------------------------------------------------------------------------------+-----------------+
+    | max_replicas   | Maximum number of pods to scale to. (Required when hpa is set to True)        |  **Optional**   |
+    +----------------+-------------------------------------------------------------------------------+-----------------+
+    | cpu_utilization| Average Cpu utilization to maintain across pods of a deployment.              |  **Optional**   |
+    +                +                                                                               +                 +
+    |                | (Required when hpa is set to True)                                            |                 |
     +----------------+-------------------------------------------------------------------------------+-----------------+
 
 .. content-tabs:: right-col
