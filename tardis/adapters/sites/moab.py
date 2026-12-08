@@ -5,6 +5,7 @@ from ...exceptions.tardisexceptions import TardisResourceStatusUpdateFailed
 from ...interfaces.executor import Executor
 from ...interfaces.siteadapter import ResourceStatus
 from ...interfaces.siteadapter import SiteAdapter
+from ...interfaces.siteadapter import SiteAdapterBaseModel
 from ...utilities.staticmapping import StaticMapping
 from ...utilities.asyncbulkcall import AsyncBulkCall
 from ...utilities.attributedict import AttributeDict
@@ -14,6 +15,8 @@ from ...utilities.utils import (
     drone_environment_to_str,
     submit_cmd_option_formatter,
 )
+
+from pydantic import Field, PositiveFloat, PositiveInt
 
 from asyncio import TimeoutError
 from contextlib import contextmanager
@@ -67,7 +70,21 @@ async def showq(
     )
 
 
+class MoabAdapterConfigurationModel(SiteAdapterBaseModel):
+    """
+    pydantic model for the input validation of the Moab site adapter
+    configuration
+    """
+
+    # look up ShellExecutor at runtime, so that it can be patched in tests
+    executor: Executor = Field(default_factory=lambda: ShellExecutor())
+    bulk_size: PositiveInt = 100
+    bulk_delay: PositiveFloat = 1.0
+
+
 class MoabAdapter(SiteAdapter):
+    _configuration_validation_model = MoabAdapterConfigurationModel
+
     def __init__(self, machine_type: str, site_name: str):
         self._machine_type = machine_type
         self._site_name = site_name
@@ -84,7 +101,7 @@ class MoabAdapter(SiteAdapter):
             )
             self._startup_command = self.configuration.StartupCommand
 
-        self._executor = getattr(self.configuration, "executor", ShellExecutor())
+        self._executor = self.configuration.executor
 
         key_translator = StaticMapping(
             remote_resource_uuid="JobID", resource_status="State"
@@ -133,8 +150,8 @@ class MoabAdapter(SiteAdapter):
             translator_functions=translator_functions,
         )
 
-        bulk_size = getattr(self.configuration, "bulk_size", 100)
-        bulk_delay = getattr(self.configuration, "bulk_delay", 1.0)
+        bulk_size = self.configuration.bulk_size
+        bulk_delay = self.configuration.bulk_delay
 
         self._showq = AsyncBulkCall(
             partial(showq, executor=self._executor),

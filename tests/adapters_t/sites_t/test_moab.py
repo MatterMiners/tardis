@@ -7,6 +7,7 @@ from tardis.interfaces.siteadapter import ResourceStatus
 from tardis.utilities.attributedict import AttributeDict
 from tests.utilities.utilities import mock_executor_run_command
 
+from pydantic import ValidationError
 from unittest import TestCase
 from unittest.mock import call, patch
 
@@ -199,6 +200,32 @@ class TestMoabAdapter(TestCase):
                 Disk=1,
             ),
         )
+
+    def test_configuration_validation(self):
+        def create_adapter():
+            return MoabAdapter(machine_type="test2large", site_name="TestSite")
+
+        # defaults
+        for option in ("executor", "bulk_size", "bulk_delay"):
+            self.test_site_config.pop(option, None)
+        self.mock_executor.reset_mock()
+        adapter = create_adapter()
+        self.mock_executor.assert_called_once_with()
+        self.assertIs(adapter.configuration.executor, self.mock_executor.return_value)
+        self.assertEqual(adapter.configuration.bulk_size, 100)
+        self.assertEqual(adapter.configuration.bulk_delay, 1.0)
+
+        for option, invalid_value in (
+            ("executor", "ShellExecutor"),
+            ("bulk_size", 0),
+            ("bulk_size", 1.5),
+            ("bulk_delay", 0),
+            ("bulk_delay", "abc"),
+        ):
+            self.test_site_config[option] = invalid_value
+            with self.assertRaisesRegex(ValidationError, option):
+                create_adapter()
+            self.test_site_config.pop(option, None)
 
     def test_start_up_command_deprecation_warning(self):
         # Necessary to avoid annoying message in PyCharm

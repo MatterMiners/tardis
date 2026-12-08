@@ -3,6 +3,7 @@ from ...exceptions.executorexceptions import CommandExecutionFailure
 from ...exceptions.tardisexceptions import TardisError
 from ...exceptions.tardisexceptions import TardisResourceStatusUpdateFailed
 from ...interfaces.siteadapter import SiteAdapter
+from ...interfaces.siteadapter import SiteAdapterBaseModel
 from ...interfaces.siteadapter import ResourceStatus
 from ...interfaces.executor import Executor
 from ...utilities.attributedict import AttributeDict
@@ -15,6 +16,8 @@ from ...utilities.utils import (
     htcondor_cmd_option_formatter,
     machine_meta_data_translation,
 )
+
+from pydantic import Field, PositiveFloat, PositiveInt
 
 from contextlib import contextmanager
 from functools import partial
@@ -213,10 +216,23 @@ htcondor_status_codes = {
 }
 
 
+class HTCondorAdapterConfigurationModel(SiteAdapterBaseModel):
+    """
+    pydantic model for the input validation of the HTCondor site adapter
+    configuration
+    """
+
+    # look up ShellExecutor at runtime, so that it can be patched in tests
+    executor: Executor = Field(default_factory=lambda: ShellExecutor())
+    bulk_size: PositiveInt = 100
+    bulk_delay: PositiveFloat = 1.0
+
+
 class HTCondorAdapter(SiteAdapter):
     htcondor_machine_meta_data_translation_mapping = AttributeDict(
         Cores=1, Memory=1024, Disk=1024 * 1024
     )
+    _configuration_validation_model = HTCondorAdapterConfigurationModel
 
     def __init__(
         self,
@@ -225,14 +241,14 @@ class HTCondorAdapter(SiteAdapter):
     ):
         self._machine_type = machine_type
         self._site_name = site_name
-        self._executor = getattr(self.configuration, "executor", ShellExecutor())
+        self._executor = self.configuration.executor
 
         submit_option_string = htcondor_cmd_option_formatter(
             self.machine_type_configuration.get("SubmitOptions", AttributeDict())
         )
 
-        bulk_size = getattr(self.configuration, "bulk_size", 100)
-        bulk_delay = getattr(self.configuration, "bulk_delay", 1.0)
+        bulk_size = self.configuration.bulk_size
+        bulk_delay = self.configuration.bulk_delay
 
         self._condor_submit = AsyncBulkCall(
             partial(
