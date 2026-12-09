@@ -58,9 +58,7 @@ NOT_INSTALLED_HINT = (
 
 DISTRIBUTION_NAME = "cobald-tardis"
 
-SETUP_PY = os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "setup.py"
-)
+SETUP_PY = Path(__file__).resolve().parent.parent / "setup.py"
 
 
 def normalize(name):
@@ -90,13 +88,19 @@ def get_setup_entry_points():
     """
     with open(SETUP_PY) as setup_file:
         tree = ast.parse(setup_file.read())
-    (declared,) = [
-        ast.literal_eval(keyword.value)
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "setup"
-        for keyword in node.keywords
-        if keyword.arg == "entry_points"
-    ]
+    for node in ast.walk(tree):
+        # setup(...)
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "setup":
+            for keyword in node.keywords:
+                # setup(..., entry_points = value, ...)
+                if keyword.arg == "entry_points":
+                    declared = ast.literal_eval(keyword.value)
+                    break
+            else:
+                raise RuntimeError(f"Could not extract 'setup(entry_points=...)' argument from {SETUP_PY}")
+             break
+    else:
+        raise RuntimeError(f"Could not extract 'setup(...)' call from {SETUP_PY}")
     return {
         (group, *(part.strip() for part in entry.split("=", 1)))
         for group, entries in declared.items()
