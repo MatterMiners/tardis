@@ -1,3 +1,4 @@
+from cobald.composite.weighted import WeightedComposite
 from cobald.daemon.core.config import add_constructor_plugins
 
 from tardis.configuration.configuration import Configuration
@@ -31,6 +32,22 @@ EXPECTED_YAML_CONSTRUCTORS = {
     "TardisSSHExecutor": SSHExecutor,
     "TardisShellExecutor": ShellExecutor,
 }
+
+# smallest TARDIS configuration for which !TardisPoolFactory builds a pool:
+# one fake site with one machine type, no plugins
+POOL_FACTORY_CONFIGURATION = """
+BatchSystem:
+  adapter: FakeBatchSystem
+Sites:
+  - name: Fake
+    adapter: FakeSite
+    quota: 8
+Fake:
+  api_response_delay: 0
+  resource_boot_time: 0
+  MachineTypes:
+    - m1.infinity
+"""
 
 NOT_INSTALLED_HINT = (
     "entry points of cobald-tardis not found, "
@@ -102,8 +119,16 @@ class TestYAMLConstructorEntryPoints(TestCase):
             NOT_INSTALLED_HINT,
         )
 
-        # !TardisPoolFactory is left out, since it needs a complete site
-        # configuration; its target is checked in test_targets
+        # !TardisPoolFactory without arguments reads the shared state of
+        # Configuration; replace it for this test and restore it afterwards
+        shared_state = Configuration._shared_state
+        saved_state = dict(shared_state)
+        self.addCleanup(
+            lambda: (shared_state.clear(), shared_state.update(saved_state))
+        )
+        shared_state.clear()
+        Configuration().update_config(yaml.safe_load(POOL_FACTORY_CONFIGURATION))
+
         content = yaml.load(
             """
             periodic_value: !TardisPeriodicValue
@@ -125,6 +150,7 @@ class TestYAMLConstructorEntryPoints(TestCase):
                 username: clown
                 wrapper: /bin/sh
             shell_executor: !TardisShellExecutor
+            pool_factory: !TardisPoolFactory
             """,
             Loader=Loader,
         )
@@ -137,6 +163,11 @@ class TestYAMLConstructorEntryPoints(TestCase):
         self.assertIs(type(content["ssh_executor"]), SSHExecutor)
         self.assertIs(type(content["duping_ssh_executor"]), DupingSSHExecutor)
         self.assertIsInstance(content["shell_executor"], ShellExecutor)
+        pool = content["pool_factory"]
+        self.assertIsInstance(pool, WeightedComposite)
+        (site,) = pool.children
+        self.assertEqual(site.maximum, 8)
+        self.assertEqual([c.name for c in site.target.children], ["fake_m1.infinity"])
 
 
 class TestConsoleScriptEntryPoints(TestCase):
