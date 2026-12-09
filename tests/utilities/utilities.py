@@ -1,3 +1,4 @@
+from tardis.interfaces.simulator import Simulator
 from tardis.utilities.attributedict import AttributeDict
 
 from unittest.mock import AsyncMock
@@ -11,6 +12,14 @@ def get_free_port(ip: str):  # from https://gist.github.com/dbrgn/3979133
     port = s.getsockname()[1]
     s.close()
     return port
+
+
+class MockedSimulator(Simulator):
+    def __init__(self, return_value: float):
+        self._return_value = return_value
+
+    def get_value(self) -> float:
+        return self._return_value
 
 
 def mock_executor_run_command(

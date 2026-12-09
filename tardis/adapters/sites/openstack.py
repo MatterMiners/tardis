@@ -4,6 +4,7 @@ from simple_rest_client.exceptions import AuthError
 from simple_rest_client.exceptions import ClientError
 from aiohttp import ClientConnectionError
 from aiohttp import ContentTypeError
+from pydantic import model_validator
 
 from tardis.exceptions.tardisexceptions import TardisAuthError
 from tardis.exceptions.tardisexceptions import TardisDroneCrashed
@@ -12,6 +13,8 @@ from tardis.exceptions.tardisexceptions import TardisTimeout
 from tardis.exceptions.tardisexceptions import TardisResourceStatusUpdateFailed
 from tardis.interfaces.siteadapter import ResourceStatus
 from tardis.interfaces.siteadapter import SiteAdapter
+from tardis.interfaces.siteadapter import SiteAdapterBaseModel
+from tardis.interfaces.siteadapter import HttpUrlStr
 from tardis.utilities.attributedict import AttributeDict
 from tardis.utilities.staticmapping import StaticMapping
 
@@ -19,32 +22,96 @@ from tardis.utilities.staticmapping import StaticMapping
 from asyncio import TimeoutError
 from contextlib import contextmanager
 from functools import partial
+from typing import Optional
 
 import logging
 
 logger = logging.getLogger("cobald.runtime.tardis.adapters.sites.openstack")
 
 
+PASSWORD_OPTIONS = (
+    "username",
+    "password",
+    "project_name",
+    "user_domain_name",
+    "project_domain_name",
+)
+APPLICATION_CREDENTIAL_OPTIONS = (
+    "application_credential_id",
+    "application_credential_secret",
+)
+
+
+def _all_set(configuration, options: tuple[str, ...]) -> bool:
+    return all(getattr(configuration, option) is not None for option in options)
+
+
+class OpenStackAdapterConfigurationModel(SiteAdapterBaseModel):
+    """
+    pydantic model for the input validation of the OpenStack site adapter
+    configuration. Either all password options or all application credential
+    options have to be set.
+    """
+
+    auth_url: HttpUrlStr
+    username: Optional[str] = None
+    password: Optional[str] = None
+    project_name: Optional[str] = None
+    user_domain_name: Optional[str] = None
+    project_domain_name: Optional[str] = None
+    application_credential_id: Optional[str] = None
+    application_credential_secret: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_authentication(self) -> "OpenStackAdapterConfigurationModel":
+        if not (
+            _all_set(self, PASSWORD_OPTIONS)
+            or _all_set(self, APPLICATION_CREDENTIAL_OPTIONS)
+        ):
+            raise ValueError(
+                "OpenStackAdapter requires either all of "
+                f"{', '.join(PASSWORD_OPTIONS)} or all of "
+                f"{', '.join(APPLICATION_CREDENTIAL_OPTIONS)} to be set."
+            )
+        return self
+
+
 class OpenStackAdapter(SiteAdapter):
+    _configuration_validation_model = OpenStackAdapterConfigurationModel
+
     def __init__(self, machine_type: str, site_name: str):
         self._machine_type = machine_type
         self._site_name = site_name
 
-        try:
-            auth = AuthPassword(
-                auth_url=self.configuration.auth_url,
-                username=self.configuration.username,
-                password=self.configuration.password,
-                project_name=self.configuration.project_name,
-                user_domain_name=self.configuration.user_domain_name,
-                project_domain_name=self.configuration.project_domain_name,
+        # password authentication takes precedence, as before the validation
+        if _all_set(self.configuration, PASSWORD_OPTIONS):
+            used_options, ignored_options = (
+                PASSWORD_OPTIONS,
+                APPLICATION_CREDENTIAL_OPTIONS,
             )
-        except AttributeError:
-            auth = AuthPassword(
-                auth_url=self.configuration.auth_url,
-                application_credential_id=self.configuration.application_credential_id,
-                application_credential_secret=self.configuration.application_credential_secret,  # noqa B950
+        else:
+            used_options, ignored_options = (
+                APPLICATION_CREDENTIAL_OPTIONS,
+                PASSWORD_OPTIONS,
             )
+
+        ignored_options = [
+            option
+            for option in ignored_options
+            if self.configuration[option] is not None
+        ]
+        if ignored_options:
+            logger.warning(
+                f"The configuration of site {self.site_name} contains options for "
+                "both password and application credential authentication. "
+                f"Using {', '.join(used_options)}, ignoring "
+                f"{', '.join(ignored_options)}."
+            )
+
+        auth = AuthPassword(
+            auth_url=self.configuration.auth_url,
+            **{option: self.configuration[option] for option in used_options},
+        )
 
         self.nova = NovaClient(session=auth)
 

@@ -4,9 +4,11 @@ from tardis.exceptions.tardisexceptions import TardisError
 from tardis.exceptions.tardisexceptions import TardisResourceStatusUpdateFailed
 from tardis.interfaces.siteadapter import ResourceStatus
 from tardis.utilities.attributedict import AttributeDict
+from tardis.utilities.executors.shellexecutor import ShellExecutor
 from tests.utilities.utilities import mock_executor_run_command
 
 
+from pydantic import ValidationError
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -116,7 +118,7 @@ class TestHTCondorSiteAdapter(TestCase):
         cls.mock_config_patcher = patch("tardis.interfaces.siteadapter.Configuration")
         cls.mock_config = cls.mock_config_patcher.start()
         cls.mock_executor_patcher = patch(
-            "tardis.adapters.sites.htcondor.ShellExecutor"
+            "tardis.adapters.sites.htcondor.ShellExecutor", autospec=True
         )
         cls.mock_executor = cls.mock_executor_patcher.start()
 
@@ -126,14 +128,16 @@ class TestHTCondorSiteAdapter(TestCase):
         cls.mock_executor_patcher.stop()
 
     def setUp(self):
-        config = self.mock_config.return_value
-        test_site_config = config.TestSite
-        test_site_config.MachineMetaData = self.machine_meta_data
-        test_site_config.MachineTypeConfiguration = self.machine_type_configuration
-        test_site_config.executor = self.mock_executor.return_value
-        test_site_config.bulk_size = 100
-        test_site_config.bulk_delay = 0.01
-        test_site_config.max_age = 10
+        self.config = self.mock_config.return_value
+        self.config.TestSite = AttributeDict(
+            MachineTypes=list(self.machine_meta_data),
+            MachineMetaData=self.machine_meta_data,
+            MachineTypeConfiguration=self.machine_type_configuration,
+            executor=self.mock_executor.return_value,
+            bulk_size=100,
+            bulk_delay=0.01,
+        )
+        HTCondorAdapter.refresh_configuration()
 
         self.adapter = HTCondorAdapter(machine_type="test2large", site_name="TestSite")
 
@@ -159,6 +163,30 @@ class TestHTCondorSiteAdapter(TestCase):
                 SubmitOptions=AttributeDict(pool="my_remote_pool", spool=None),
             ),
         )
+
+    def test_configuration_validation(self):
+        def create_adapter():
+            return HTCondorAdapter(machine_type="test2large", site_name="TestSite")
+
+        # defaults
+        for option in ("executor", "bulk_size", "bulk_delay"):
+            self.config.TestSite.pop(option, None)
+        adapter = create_adapter()
+        self.assertIsInstance(adapter.configuration.executor, ShellExecutor)
+        self.assertEqual(adapter.configuration.bulk_size, 100)
+        self.assertEqual(adapter.configuration.bulk_delay, 1.0)
+
+        for option, invalid_value in (
+            ("executor", "ShellExecutor"),
+            ("bulk_size", 0),
+            ("bulk_size", 1.5),
+            ("bulk_delay", 0),
+            ("bulk_delay", "abc"),
+        ):
+            self.config.TestSite[option] = invalid_value
+            with self.assertRaisesRegex(ValidationError, option):
+                create_adapter()
+            self.config.TestSite.pop(option, None)
 
     @mock_executor_run_command(
         [
@@ -189,7 +217,7 @@ class TestHTCondorSiteAdapter(TestCase):
             CONDOR_SUBMIT_JDL_CONDOR_OBS,
         )
 
-        self.mock_executor.reset()
+        self.mock_executor.reset_mock()
 
         asyncio.run(
             self.adapter.deploy_resource(
@@ -209,7 +237,7 @@ class TestHTCondorSiteAdapter(TestCase):
             kwargs["stdin_input"],
             CONDOR_SUBMIT_JDL_SPARK_OBS,
         )
-        self.mock_executor.reset()
+        self.mock_executor.reset_mock()
 
         self.adapter = HTCondorAdapter(
             machine_type="test2large_deprecated", site_name="TestSite"
@@ -227,7 +255,7 @@ class TestHTCondorSiteAdapter(TestCase):
                     ),
                 ),
             )
-        self.mock_executor.reset()
+        self.mock_executor.reset_mock()
 
         self.adapter = HTCondorAdapter(
             machine_type="test2large_args", site_name="TestSite"
@@ -251,7 +279,7 @@ class TestHTCondorSiteAdapter(TestCase):
             kwargs["stdin_input"],
             CONDOR_SUBMIT_PER_ARGUMENTS_JDL_CONDOR_OBS,
         )
-        self.mock_executor.reset()
+        self.mock_executor.reset_mock()
 
         self.adapter = HTCondorAdapter(
             machine_type="testsubmitoptions", site_name="TestSite"
