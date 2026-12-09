@@ -10,9 +10,10 @@ from tardis.utilities.executors.sshexecutor import DupingSSHExecutor, SSHExecuto
 from tardis.utilities.simulators.periodicvalue import PeriodicValue
 from tardis.utilities.simulators.randomgauss import RandomGauss
 
-from importlib.metadata import entry_points
+from importlib.metadata import distribution, entry_points
 from unittest import TestCase
 
+import ast
 import os
 import re
 import subprocess
@@ -57,6 +58,10 @@ NOT_INSTALLED_HINT = (
 
 DISTRIBUTION_NAME = "cobald-tardis"
 
+SETUP_PY = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), os.pardir, os.pardir, "setup.py"
+)
+
 
 def normalize(name):
     return re.sub(r"[-_.]+", "-", name).lower()
@@ -74,6 +79,52 @@ def get_entry_points(group):
         for entry in entry_points(group=group)
         if normalize(entry.dist.name) == DISTRIBUTION_NAME
     ]
+
+
+def get_setup_entry_points():
+    """
+    Return the entry points declared in ``setup.py`` as (group, name, value)
+
+    The ``entry_points`` argument of the ``setup()`` call is a literal, so it
+    is read with :py:mod:`ast` without running ``setup.py``.
+    """
+    with open(SETUP_PY) as setup_file:
+        tree = ast.parse(setup_file.read())
+    (declared,) = [
+        ast.literal_eval(keyword.value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "setup"
+        for keyword in node.keywords
+        if keyword.arg == "entry_points"
+    ]
+    return {
+        (group, *(part.strip() for part in entry.split("=", 1)))
+        for group, entries in declared.items()
+        for entry in entries
+    }
+
+
+class TestInstalledMetadata(TestCase):
+    """
+    Test that the installed metadata matches the entry points in ``setup.py``.
+
+    The other tests read the entry points from the installed metadata. If it is
+    outdated, for example a stale ``*.egg-info`` in the repository root that
+    comes first on ``sys.path``, they would check old entry points.
+    """
+
+    def test_matches_setup_py(self):
+        installed = {
+            (entry.group, entry.name, entry.value)
+            for entry in distribution(DISTRIBUTION_NAME).entry_points
+        }
+        self.assertEqual(
+            installed,
+            get_setup_entry_points(),
+            "installed metadata of cobald-tardis does not match setup.py, "
+            "reinstall the package (pip install -e .) and remove stale "
+            "*.egg-info directories in the repository root",
+        )
 
 
 class TestYAMLConstructorEntryPoints(TestCase):
