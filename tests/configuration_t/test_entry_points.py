@@ -11,6 +11,7 @@ from tardis.utilities.simulators.periodicvalue import PeriodicValue
 from tardis.utilities.simulators.randomgauss import RandomGauss
 
 from importlib.metadata import distribution, entry_points
+from pathlib import Path
 from unittest import TestCase
 
 import ast
@@ -58,7 +59,7 @@ NOT_INSTALLED_HINT = (
 
 DISTRIBUTION_NAME = "cobald-tardis"
 
-SETUP_PY = Path(__file__).resolve().parent.parent / "setup.py"
+SETUP_PY = Path(__file__).resolve().parents[2] / "setup.py"
 
 
 def normalize(name):
@@ -97,8 +98,11 @@ def get_setup_entry_points():
                     declared = ast.literal_eval(keyword.value)
                     break
             else:
-                raise RuntimeError(f"Could not extract 'setup(entry_points=...)' argument from {SETUP_PY}")
-             break
+                raise RuntimeError(
+                    "Could not extract 'setup(entry_points=...)' argument "
+                    f"from {SETUP_PY}"
+                )
+            break
     else:
         raise RuntimeError(f"Could not extract 'setup(...)' call from {SETUP_PY}")
     return {
