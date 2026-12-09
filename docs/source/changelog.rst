@@ -12,6 +12,7 @@ CHANGELOG
 Added
 -----
 
+* Add unit tests for the entry points registered in setup.py
 * Add support for Python 3.14
 
 Changed
