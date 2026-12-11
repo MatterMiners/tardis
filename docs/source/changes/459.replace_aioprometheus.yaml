@@ -1,0 +1,10 @@
+category: security
+summary: "Replace aioprometheus by prometheus_client to drop the vulnerable orjson"
+description: |
+  ``aioprometheus`` depends on ``orjson``, which has unpatched vulnerabilities
+  (CERT/CC VU#691395), and has not been released since 2023. The Prometheus
+  monitoring plugin now uses the official ``prometheus_client`` and serves
+  the metrics with its aiohttp handler. The configuration, the metric names
+  and the ``/metrics`` endpoint are unchanged.
+pull requests:
+- 459
