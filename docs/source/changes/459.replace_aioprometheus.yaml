@@ -8,3 +8,4 @@ description: |
   and the ``/metrics`` endpoint are unchanged.
 pull requests:
 - 459
+version: 0.9.1
