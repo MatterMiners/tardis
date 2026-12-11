@@ -1,10 +1,18 @@
-.. Created by changelog.py at 2026-01-29, command
+.. Created by changelog.py at 2026-12-11, command
    '/Users/giffler/.cache/pre-commit/repoojtbdlhs/py_env-python3.14/bin/changelog docs/source/changes compile --categories Added Changed Fixed Security Deprecated --output=docs/source/changelog.rst'
    based on the format of 'https://keepachangelog.com/'
 
 #########
 CHANGELOG
 #########
+
+[0.9.1] - 2026-12-11
+====================
+
+Security
+--------
+
+* Replace aioprometheus by prometheus_client to drop the vulnerable orjson
 
 [0.9.0] - 2026-01-29
 ====================
