@@ -12,6 +12,8 @@ from tests.utilities.utilities import get_free_port
 
 import asyncio
 
+import aiohttp
+
 
 class TestPrometheusMonitoring(TestCase):
     @classmethod
@@ -27,10 +29,11 @@ class TestPrometheusMonitoring(TestCase):
 
     @patch("tardis.plugins.prometheusmonitoring.logging", Mock())
     def setUp(self):
-        ip = "127.0.0.1"
+        self.ip = "127.0.0.1"
+        self.port = get_free_port(self.ip)
         self.config = self.mock_config.return_value
-        self.config.Plugins.PrometheusMonitoring.addr = ip
-        self.config.Plugins.PrometheusMonitoring.port = get_free_port(ip)
+        self.config.Plugins.PrometheusMonitoring.addr = self.ip
+        self.config.Plugins.PrometheusMonitoring.port = self.port
 
         self.plugin = PrometheusMonitoring()
 
@@ -73,14 +76,37 @@ class TestPrometheusMonitoring(TestCase):
         )
         self.assert_gauges([1, 0, 0, 1, 2])
 
+    @patch("tardis.plugins.prometheusmonitoring.logging", Mock())
+    def test_metrics_endpoint(self):
+        async def notify_and_scrape():
+            await self.plugin.notify(
+                RequestState(), get_test_param("6", ResourceStatus.Running)
+            )
+            try:
+                async with aiohttp.ClientSession() as session:
+                    async with session.get(
+                        f"http://{self.ip}:{self.port}/metrics"
+                    ) as response:
+                        return response.status, await response.text()
+            finally:
+                await self.plugin._runner.cleanup()
+
+        status, body = asyncio.run(notify_and_scrape())
+        self.assertEqual(status, 200)
+
+        lines = body.splitlines()
+        for name in ("booting", "running", "stopped", "deleted", "error"):
+            self.assertIn(f"# TYPE {name} gauge", lines)
+        self.assertIn("running 1.0", lines)
+        self.assertIn("booting 0.0", lines)
+
     def assert_gauges(self, values):
-        assert all(
+        self.assertEqual(
             [
-                gauge.get({}) == result
-                for (gauge, result) in zip(  # noqa B905
-                    self.plugin._gauges.values(), values
-                )
-            ]
+                self.plugin._registry.get_sample_value(name)
+                for name in ("booting", "running", "stopped", "deleted", "error")
+            ],
+            values,
         )
 
 

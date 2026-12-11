@@ -89,7 +89,7 @@ setup(
         "asyncssh",
         "aiotelegraf",
         "elasticsearch>=7.17,<8.0.0",
-        "aioprometheus>=21.9.0",
+        "prometheus_client[aiohttp]>=0.24.0",
         "kubernetes_asyncio",
         "pydantic>=2.0.0,<3.0.0",
         "asyncstdlib",
