@@ -4,6 +4,8 @@ from tardis.exceptions.tardisexceptions import TardisQuotaExceeded
 from tardis.exceptions.tardisexceptions import TardisResourceStatusUpdateFailed
 from tardis.interfaces.siteadapter import ResourceStatus
 from tardis.interfaces.siteadapter import SiteAdapter
+from tardis.interfaces.siteadapter import SiteAdapterBaseModel
+from tardis.interfaces.siteadapter import UrlStr
 from tardis.utilities.attributedict import AttributeDict
 from tardis.utilities.staticmapping import StaticMapping
 
@@ -20,7 +22,20 @@ import logging
 logger = logging.getLogger("cobald.runtime.tardis.adapters.sites.cloudstack")
 
 
+class CloudStackAdapterConfigurationModel(SiteAdapterBaseModel):
+    """
+    pydantic model for the input validation of the CloudStack site adapter
+    configuration
+    """
+
+    end_point: UrlStr
+    api_key: str
+    api_secret: str
+
+
 class CloudStackAdapter(SiteAdapter):
+    _configuration_validation_model = CloudStackAdapterConfigurationModel
+
     def __init__(self, machine_type: str, site_name: str):
         self._machine_type = machine_type
         self._site_name = site_name

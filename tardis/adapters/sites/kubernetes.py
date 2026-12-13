@@ -2,24 +2,82 @@ from kubernetes_asyncio import client as k8s_client
 from kubernetes_asyncio.client.rest import ApiException as K8SApiException
 from ...exceptions.tardisexceptions import TardisError
 from ...interfaces.siteadapter import SiteAdapter
+from ...interfaces.siteadapter import SiteAdapterBaseModel
+from ...interfaces.siteadapter import UrlStr
 from ...interfaces.siteadapter import ResourceStatus
 from ...utilities.attributedict import AttributeDict
 from ...utilities.staticmapping import StaticMapping
 from ...utilities.utils import convert_to
 
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
+
 from functools import partial
 from datetime import datetime
 from contextlib import contextmanager
+from typing import Annotated, Optional
 
 import logging
 
 logger = logging.getLogger("cobald.runtime.tardis.adapters.sites.kubernetes")
 
 
+class KubernetesMachineTypeConfigurationModel(BaseModel):
+    """
+    pydantic model for the input validation of the machine type configuration
+    of the Kubernetes site adapter
+    """
+
+    namespace: str = "default"
+    image: Annotated[str, Field(min_length=1)]
+    args: list[str]
+    hpa: bool = False
+    min_replicas: Optional[PositiveInt] = None
+    max_replicas: Optional[PositiveInt] = None
+    cpu_utilization: Optional[PositiveInt] = None
+
+    model_config = ConfigDict(extra="allow", hide_input_in_errors=True)
+
+    @model_validator(mode="after")
+    def validate_hpa(self) -> "KubernetesMachineTypeConfigurationModel":
+        """
+        Validate that the horizontal pod autoscaler (HPA) options are given and
+        consistent, if the HPA is enabled.
+        """
+        if not self.hpa:
+            return self
+
+        hpa_options = ("min_replicas", "max_replicas", "cpu_utilization")
+        if any(getattr(self, option) is None for option in hpa_options):
+            raise ValueError(
+                f"You have to specify {', '.join(hpa_options)} if the Kubernetes "
+                "horizontal pod autoscaler (hpa) is enabled."
+            )
+        if self.min_replicas > self.max_replicas:
+            raise ValueError("max_replicas has to be at least min_replicas.")
+        return self
+
+
+class KubernetesAdapterConfigurationModel(SiteAdapterBaseModel):
+    """
+    pydantic model for the input validation of the Kubernetes site adapter
+    configuration
+    """
+
+    host: UrlStr
+    token: str
+    MachineTypeConfiguration: dict[str, KubernetesMachineTypeConfigurationModel]
+
+
 class KubernetesAdapter(SiteAdapter):
+    _configuration_validation_model = KubernetesAdapterConfigurationModel
+
     def __init__(self, machine_type: str, site_name: str):
         self._machine_type = machine_type
         self._site_name = site_name
+        # validate the configuration on start-up, the clients are created lazily
+        # noinspection PyStatementEffect
+        self.configuration
+
         key_translator = StaticMapping(
             remote_resource_uuid="uid", resource_status="type"
         )

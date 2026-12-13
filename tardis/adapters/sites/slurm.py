@@ -5,6 +5,7 @@ from ...exceptions.tardisexceptions import TardisResourceStatusUpdateFailed
 from ...interfaces.executor import Executor
 from ...interfaces.siteadapter import ResourceStatus
 from ...interfaces.siteadapter import SiteAdapter
+from ...interfaces.siteadapter import SiteAdapterBaseModel
 from ...utilities.staticmapping import StaticMapping
 from ...utilities.asyncbulkcall import AsyncBulkCall
 from ...utilities.attributedict import AttributeDict
@@ -16,10 +17,12 @@ from ...utilities.utils import (
     submit_cmd_option_formatter,
 )
 
+from pydantic import Field, PositiveFloat, PositiveInt
+
 from asyncio import TimeoutError
 from contextlib import contextmanager
 from functools import partial
-from typing import Iterable, Mapping, Tuple
+from typing import Iterable, Mapping, Optional, Tuple
 
 import logging
 import re
@@ -83,7 +86,22 @@ async def squeue(
         )
 
 
+class SlurmAdapterConfigurationModel(SiteAdapterBaseModel):
+    """
+    pydantic model for the input validation of the Slurm site adapter
+    configuration
+    """
+
+    executor: Executor = Field(default_factory=ShellExecutor)
+    bulk_size: PositiveInt = 100
+    bulk_delay: PositiveFloat = 1.0
+    # deprecated, moved to the MachineTypeConfiguration
+    StartupCommand: Optional[str] = None
+
+
 class SlurmAdapter(SiteAdapter):
+    _configuration_validation_model = SlurmAdapterConfigurationModel
+
     def __init__(self, machine_type: str, site_name: str):
         self._machine_type = machine_type
         self._site_name = site_name
@@ -91,7 +109,7 @@ class SlurmAdapter(SiteAdapter):
         try:
             self._startup_command = self.machine_type_configuration.StartupCommand
         except AttributeError:
-            if not hasattr(self.configuration, "StartupCommand"):
+            if self.configuration.StartupCommand is None:
                 raise
             warnings.warn(
                 "StartupCommand has been moved to the machine_type_configuration!",
@@ -100,7 +118,7 @@ class SlurmAdapter(SiteAdapter):
             )
             self._startup_command = self.configuration.StartupCommand
 
-        self._executor = getattr(self.configuration, "executor", ShellExecutor())
+        self._executor = self.configuration.executor
 
         key_translator = StaticMapping(
             remote_resource_uuid="JobId", resource_status="State"
@@ -137,8 +155,8 @@ class SlurmAdapter(SiteAdapter):
             translator_functions=translator_functions,
         )
 
-        bulk_size = getattr(self.configuration, "bulk_size", 100)
-        bulk_delay = getattr(self.configuration, "bulk_delay", 1.0)
+        bulk_size = self.configuration.bulk_size
+        bulk_delay = self.configuration.bulk_delay
 
         squeue_options = self.machine_type_configuration.get(
             "StatusOptions", AttributeDict()

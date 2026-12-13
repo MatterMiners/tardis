@@ -8,6 +8,7 @@ from tardis.exceptions.tardisexceptions import TardisResourceStatusUpdateFailed
 from CloudStackAIO.CloudStack import CloudStackClientException
 
 from aiohttp import ClientConnectionError
+from pydantic import ValidationError
 from unittest import TestCase
 from unittest.mock import patch, AsyncMock
 
@@ -31,24 +32,26 @@ class TestCloudStackAdapter(TestCase):
         cls.mock_cloudstack_api_patcher.stop()
 
     def setUp(self):
-        config = self.mock_config.return_value
-        test_site_config = config.TestSite
-        test_site_config.end_point = "https://test.cloudstack.local/compute"
-        test_site_config.api_key = "1234567890abcdef"
-        test_site_config.api_secret = "fedcba0987654321"
-        test_site_config.MachineTypeConfiguration = AttributeDict(
-            test2large=AttributeDict(
-                templateid="1b0b9253-929e-4865-874b-7d2c3491987b",
-                serviceofferingid="74bfaf4e-7d67-4adf-9322-12b9a36e84f7",
-                zoneid="35eb7739-d19e-45f7-a581-4687c54d6d02",
-                keypair="MG",
-                rootdisksize=500,
-            )
+        self.config = self.mock_config.return_value
+        self.config.TestSite = AttributeDict(
+            end_point="https://test.cloudstack.local/compute",
+            api_key="1234567890abcdef",
+            api_secret="fedcba0987654321",
+            MachineTypes=["test2large"],
+            MachineTypeConfiguration=AttributeDict(
+                test2large=AttributeDict(
+                    templateid="1b0b9253-929e-4865-874b-7d2c3491987b",
+                    serviceofferingid="74bfaf4e-7d67-4adf-9322-12b9a36e84f7",
+                    zoneid="35eb7739-d19e-45f7-a581-4687c54d6d02",
+                    keypair="MG",
+                    rootdisksize=500,
+                )
+            ),
+            MachineMetaData=AttributeDict(
+                test2large=AttributeDict(Cores=128, Memory=512, Disk=100)
+            ),
         )
-
-        test_site_config.MachineMetaData = AttributeDict(
-            test2large=AttributeDict(Cores=128)
-        )
+        CloudStackAdapter.refresh_configuration()
 
         cloudstack_api = self.mock_cloudstack_api.return_value
         self.deploy_return_value = AttributeDict(
@@ -79,6 +82,23 @@ class TestCloudStackAdapter(TestCase):
     def tearDown(self):
         self.mock_cloudstack_api.reset_mock()
 
+    def test_configuration_validation(self):
+        self.mock_cloudstack_api.assert_called_with(
+            end_point="https://test.cloudstack.local/compute",
+            api_key="1234567890abcdef",
+            api_secret="fedcba0987654321",
+        )
+
+        for option in ("end_point", "api_key", "api_secret"):
+            value = self.config.TestSite.pop(option)
+            with self.assertRaisesRegex(ValidationError, option):
+                CloudStackAdapter(machine_type="test2large", site_name="TestSite")
+            self.config.TestSite[option] = value
+
+        self.config.TestSite.end_point = "no_url"
+        with self.assertRaisesRegex(ValidationError, "end_point"):
+            CloudStackAdapter(machine_type="test2large", site_name="TestSite")
+
     def test_deploy_resource(self):
         self.assertEqual(
             asyncio.run(
@@ -104,7 +124,8 @@ class TestCloudStackAdapter(TestCase):
 
     def test_machine_meta_data(self):
         self.assertEqual(
-            self.cloudstack_adapter.machine_meta_data, AttributeDict(Cores=128)
+            self.cloudstack_adapter.machine_meta_data,
+            AttributeDict(Cores=128, Memory=512, Disk=100),
         )
 
     def test_machine_type(self):

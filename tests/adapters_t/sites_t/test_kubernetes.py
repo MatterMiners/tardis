@@ -4,6 +4,7 @@ from kubernetes_asyncio.client.rest import ApiException as K8SApiException
 from tardis.utilities.attributedict import AttributeDict
 from tardis.interfaces.siteadapter import ResourceStatus
 
+from pydantic import ValidationError
 from unittest import TestCase
 from unittest.mock import patch, AsyncMock
 
@@ -38,25 +39,27 @@ class TestKubernetesStackAdapter(TestCase):
 
     def setUp(self):
         config = self.mock_config.return_value
+        config.TestSite = AttributeDict(
+            # Endpoint of Kube cluster
+            host="https://127.0.0.1:443",
+            # Barer token we are going to use to authenticate
+            token="31ada4fd-adec-460c-809a-9e56ceb75269",
+            MachineTypes=["test2large"],
+            MachineTypeConfiguration=AttributeDict(
+                test2large=AttributeDict(
+                    namespace="default",
+                    image="busybox:1.26.1",
+                    args=["sleep", "3600"],
+                    hpa="True",
+                    min_replicas="1",
+                    max_replicas="2",
+                    cpu_utilization="50",
+                )
+            ),
+            MachineMetaData=AttributeDict(test2large=AttributeDict(Cores=2, Memory=4)),
+        )
         test_site_config = config.TestSite
-        # Endpoint of Kube cluster
-        test_site_config.host = "https://127.0.0.1:443"
-        # Barer token we are going to use to authenticate
-        test_site_config.token = "31ada4fd-adec-460c-809a-9e56ceb75269"
-        test_site_config.MachineTypeConfiguration = AttributeDict(
-            test2large=AttributeDict(
-                namespace="default",
-                image="busybox:1.26.1",
-                args=["sleep", "3600"],
-                hpa="True",
-                min_replicas="1",
-                max_replicas="2",
-                cpu_utilization="50",
-            )
-        )
-        test_site_config.MachineMetaData = AttributeDict(
-            test2large=AttributeDict(Cores=2, Memory=4)
-        )
+        KubernetesAdapter.refresh_configuration()
         kubernetes_api = self.mock_kubernetes_api.return_value
         kubernetes_hpa = self.mock_kubernetes_hpa.return_value
         spec = client.V1DeploymentSpec(
@@ -146,6 +149,95 @@ class TestKubernetesStackAdapter(TestCase):
 
     def tearDown(self):
         self.mock_kubernetes_api.reset_mock()
+
+    def test_configuration_validation(self):
+        site_config = self.mock_config.return_value.TestSite
+        machine_type_config = site_config.MachineTypeConfiguration.test2large
+
+        def create_adapter():
+            return KubernetesAdapter(machine_type="test2large", site_name="TestSite")
+
+        def assert_invalid(message):
+            with self.assertRaisesRegex(ValidationError, message):
+                create_adapter()
+
+        # values are converted to the expected types
+        self.assertEqual(
+            self.kubernetes_adapter.machine_type_configuration,
+            AttributeDict(
+                namespace="default",
+                image="busybox:1.26.1",
+                args=["sleep", "3600"],
+                hpa=True,
+                min_replicas=1,
+                max_replicas=2,
+                cpu_utilization=50,
+            ),
+        )
+
+        # hpa options are only required if the hpa is enabled
+        for option in ("hpa", "min_replicas", "max_replicas", "cpu_utilization"):
+            del machine_type_config[option]
+        del machine_type_config["namespace"]
+        machine_type_config["label"] = "busybox"  # unknown options are kept
+        self.assertEqual(
+            create_adapter().machine_type_configuration,
+            AttributeDict(
+                namespace="default",
+                image="busybox:1.26.1",
+                args=["sleep", "3600"],
+                hpa=False,
+                min_replicas=None,
+                max_replicas=None,
+                cpu_utilization=None,
+                label="busybox",
+            ),
+        )
+
+        machine_type_config.hpa = "False"
+        self.assertFalse(create_adapter().machine_type_configuration.hpa)
+
+        machine_type_config.update(
+            hpa=True, min_replicas=1, max_replicas=2, cpu_utilization=50
+        )
+        for option in ("min_replicas", "max_replicas", "cpu_utilization"):
+            value = machine_type_config.pop(option)
+            assert_invalid("if the Kubernetes horizontal pod autoscaler")
+            machine_type_config[option] = value
+
+        machine_type_config.min_replicas = 3
+        assert_invalid("max_replicas has to be at least min_replicas")
+        machine_type_config.min_replicas = 1
+
+        for option, invalid_value in (
+            ("min_replicas", 0),
+            ("max_replicas", "two"),
+            ("cpu_utilization", -1),
+            ("hpa", "maybe"),
+            ("image", ""),
+            ("args", "sleep 3600"),
+        ):
+            value = machine_type_config[option]
+            machine_type_config[option] = invalid_value
+            assert_invalid(f"test2large.{option}")
+            machine_type_config[option] = value
+
+        for option in ("image", "args"):
+            value = machine_type_config.pop(option)
+            assert_invalid(f"test2large.{option}")
+            machine_type_config[option] = value
+
+        site_config.MachineTypeConfiguration.test2large = None
+        assert_invalid("test2large")
+        site_config.MachineTypeConfiguration.test2large = machine_type_config
+
+        for option in ("host", "token"):
+            value = site_config.pop(option)
+            assert_invalid(option)
+            site_config[option] = value
+
+        site_config.host = "no_url"
+        assert_invalid("host")
 
     @patch("kubernetes_asyncio.client.rest.aiohttp")
     def test_deploy_resource(self, mocked_aiohttp):
