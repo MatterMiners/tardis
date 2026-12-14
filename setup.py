@@ -12,8 +12,8 @@ with open(os.path.join(repo_base_dir, "tardis", "__about__.py")) as about_file:
 with open(os.path.join(repo_base_dir, "README.md"), "r") as read_me:
     long_description = read_me.read()
 
-TESTS_REQUIRE = ["flake8", "httpx"]
-REST_REQUIRES = [
+TESTS_REQUIRE = ("flake8", "httpx")
+REST_REQUIRES = (
     "fastapi>=0.132.0",
     "sqlalchemy[asyncio]>=2.0",
     "aiosqlite>=0.20.0",
@@ -22,7 +22,7 @@ REST_REQUIRES = [
     "bcrypt",
     "python-multipart",
     "python-jose>=3.4.0",
-]
+)
 
 
 def get_cryptography_version():
@@ -108,7 +108,7 @@ setup(
             "sphinxcontrib-contentui",
             "myst_parser",
         ],
-        "test": TESTS_REQUIRE,
+        "test": list(TESTS_REQUIRE),
         "contrib": [
             "flake8",
             "flake8-bugbear",
@@ -116,7 +116,7 @@ setup(
             *TESTS_REQUIRE,
         ],
     },
-    tests_require=TESTS_REQUIRE,
+    tests_require=list(TESTS_REQUIRE),
     zip_safe=False,
     test_suite="tests",
     project_urls={

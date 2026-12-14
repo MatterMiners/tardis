@@ -12,6 +12,7 @@ from tardis.utilities.simulators.randomgauss import RandomGauss
 
 from importlib.metadata import distribution, entry_points
 from pathlib import Path
+from types import MappingProxyType
 from unittest import TestCase
 
 import ast
@@ -25,15 +26,17 @@ YAML_CONSTRUCTORS_GROUP = "cobald.config.yaml_constructors"
 SECTIONS_GROUP = "cobald.config.sections"
 CONSOLE_SCRIPTS_GROUP = "console_scripts"
 
-EXPECTED_YAML_CONSTRUCTORS = {
-    "TardisPoolFactory": create_composite_pool,
-    "TardisPeriodicValue": PeriodicValue,
-    "TardisRandomGauss": RandomGauss,
-    "TardisRestApi": RestService,
-    "TardisDupingSSHExecutor": DupingSSHExecutor,
-    "TardisSSHExecutor": SSHExecutor,
-    "TardisShellExecutor": ShellExecutor,
-}
+EXPECTED_YAML_CONSTRUCTORS = MappingProxyType(
+    {
+        "TardisPoolFactory": create_composite_pool,
+        "TardisPeriodicValue": PeriodicValue,
+        "TardisRandomGauss": RandomGauss,
+        "TardisRestApi": RestService,
+        "TardisDupingSSHExecutor": DupingSSHExecutor,
+        "TardisSSHExecutor": SSHExecutor,
+        "TardisShellExecutor": ShellExecutor,
+    }
+)
 
 # smallest TARDIS configuration for which !TardisPoolFactory builds a pool:
 # one fake site with one machine type, no plugins
