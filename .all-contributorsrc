@@ -1,0 +1,159 @@
+{
+  "projectName": "TARDIS Resourcemanager",
+  "projectOwner": "MatterMiners",
+  "repoType": "github",
+  "repoHost": "https://github.com",
+  "files": [
+    "README.md"
+  ],
+  "images": true,
+  "commit": false,
+  "contributorsPerLine": 7,
+  "skipCi": true,
+  "contributors": [
+    {
+      "login": "giffels",
+      "name": "Manuel Giffels",
+      "avatar_url": "https://avatars.githubusercontent.com/u/1119487?v=4",
+      "profile": "https://github.com/giffels",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "maxfischer2781",
+      "name": "Max K\u00fchn",
+      "avatar_url": "https://avatars.githubusercontent.com/u/5708444?v=4",
+      "profile": "https://github.com/maxfischer2781",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "haasal",
+      "name": "Alexander Haas",
+      "avatar_url": "https://avatars.githubusercontent.com/u/104835302?v=4",
+      "profile": "https://github.com/haasal",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "stefan-k",
+      "name": "Stefan Kroboth",
+      "avatar_url": "https://avatars.githubusercontent.com/u/553169?v=4",
+      "profile": "https://github.com/stefan-k",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "mschnepf",
+      "name": "Matthias Schnepf",
+      "avatar_url": "https://avatars.githubusercontent.com/u/15978823?v=4",
+      "profile": "https://github.com/mschnepf",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "eileen-kuehn",
+      "name": "Eileen Kuehn",
+      "avatar_url": "https://avatars.githubusercontent.com/u/8090701?v=4",
+      "profile": "https://github.com/eileen-kuehn",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "rcaspart",
+      "name": "Rene Caspart",
+      "avatar_url": "https://avatars.githubusercontent.com/u/4948387?v=4",
+      "profile": "https://github.com/rcaspart",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "lsowa",
+      "name": "lars",
+      "avatar_url": "https://avatars.githubusercontent.com/u/30894987?v=4",
+      "profile": "https://github.com/lsowa",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "swozniewski",
+      "name": "swozniewski",
+      "avatar_url": "https://avatars.githubusercontent.com/u/19548396?v=4",
+      "profile": "https://github.com/swozniewski",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "rfvc",
+      "name": "Florian von Cube",
+      "avatar_url": "https://avatars.githubusercontent.com/u/15236366?v=4",
+      "profile": "https://github.com/rfvc",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "QuantumDancer",
+      "name": "Benjamin Rottler",
+      "avatar_url": "https://avatars.githubusercontent.com/u/3868732?v=4",
+      "profile": "https://github.com/QuantumDancer",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "dirksammel",
+      "name": "Dirk Sammel",
+      "avatar_url": "https://avatars.githubusercontent.com/u/56543654?v=4",
+      "profile": "https://github.com/dirksammel",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "raghuvar-vijay",
+      "name": "raghuvar-vijay",
+      "avatar_url": "https://avatars.githubusercontent.com/u/83671155?v=4",
+      "profile": "https://github.com/raghuvar-vijay",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "PSchuhmacher",
+      "name": "PSchuhmacher",
+      "avatar_url": "https://avatars.githubusercontent.com/u/5859795?v=4",
+      "profile": "https://github.com/PSchuhmacher",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "wiene",
+      "name": "Peter Wienemann",
+      "avatar_url": "https://avatars.githubusercontent.com/u/4672577?v=4",
+      "profile": "https://github.com/wiene",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "rkleinem",
+      "name": "Raphael Kleinem\u00fchl",
+      "avatar_url": "https://avatars.githubusercontent.com/u/110044788?v=4",
+      "profile": "https://github.com/rkleinem",
+      "contributions": [
+        "code"
+      ]
+    }
+  ]
+}
