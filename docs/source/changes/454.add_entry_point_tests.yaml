@@ -1,0 +1,11 @@
+category: added
+summary: "Add unit tests for the entry points registered in setup.py"
+description: |
+  The YAML tags and the `tardis` configuration section that TARDIS provides as `COBalD` plugins, and the
+  `tardis-rest-admin` console script, are now covered by unit tests. The tests check that exactly the expected
+  entry points are registered, that each resolves to the intended object, and that all YAML tags construct
+  objects through the `COBalD` plugin loader.
+pull requests:
+- 454
+issues:
+- 94

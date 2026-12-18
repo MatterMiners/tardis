@@ -80,7 +80,7 @@ ERROR:  invalid job specified (4761849)
 
 """
 
-STATE_TRANSLATIONS = [
+STATE_TRANSLATIONS = (
     ("BatchHold", ResourceStatus.Stopped),
     ("Canceling", ResourceStatus.Running),
     ("CANCELLED", ResourceStatus.Deleted),
@@ -111,7 +111,7 @@ STATE_TRANSLATIONS = [
     ("TIMEOUT", ResourceStatus.Deleted),
     ("UserHold", ResourceStatus.Stopped),
     ("Vacated", ResourceStatus.Deleted),
-]
+)
 
 TEST_RESOURCE_STATE_TRANSLATION_RESPONSE = "\n\n".join(f"""
 <Data>

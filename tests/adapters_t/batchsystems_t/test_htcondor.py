@@ -36,80 +36,82 @@ CONDOR_STATUS_RETURN = "\n".join(
     ]
 )
 
-CONDOR_STATUS_RETURN_DICT = {
-    "test": {
-        "Machine": "test",
-        "Name": "slot1@test",
-        "State": "Unclaimed",
-        "Activity": "Idle",
-        "TardisDroneUuid": None,
-        "cpu_ratio": "0.9",
-        "memory_ratio": "0.8",
-    },
-    "test_drain": {
-        "Machine": "test_drain",
-        "Name": "slot1@test",
-        "State": "Drained",
-        "Activity": "Retiring",
-        "TardisDroneUuid": None,
-        "cpu_ratio": "0.9",
-        "memory_ratio": "0.8",
-    },
-    "test_drained": {
-        "Machine": "test_drained",
-        "Name": "slot1@test",
-        "State": "Drained",
-        "Activity": "Idle",
-        "TardisDroneUuid": None,
-        "cpu_ratio": "0.9",
-        "memory_ratio": "0.8",
-    },
-    "test_owner": {
-        "Machine": "test_owner",
-        "Name": "slot1@test",
-        "State": "Owner",
-        "Activity": "Idle",
-        "TardisDroneUuid": None,
-        "cpu_ratio": "0.9",
-        "memory_ratio": "0.8",
-    },
-    "test_uuid": {
-        "Machine": "test_uuid_plus",
-        "Name": "slot1@test_uuid@test",
-        "State": "Unclaimed",
-        "Activity": "Idle",
-        "TardisDroneUuid": "test_uuid",
-        "cpu_ratio": "0.9",
-        "memory_ratio": "0.8",
-    },
-    "test_undefined": {
-        "Machine": "test_undefined",
-        "Name": "slot1@test",
-        "State": "Unclaimed",
-        "Activity": "Idle",
-        "TardisDroneUuid": None,
-        "cpu_ratio": None,
-        "memory_ratio": "0.8",
-    },
-    "test_error": {
-        "Machine": "test_error",
-        "Name": "slot1@test",
-        "State": "Unclaimed",
-        "Activity": "Idle",
-        "TardisDroneUuid": None,
-        "cpu_ratio": "error",
-        "memory_ratio": "0.8",
-    },
-    "exoscale-26d361290f": {
-        "Machine": "exoscale-26d361290f",
-        "Name": "slot1@exoscale-26d361290f",
-        "State": "Unclaimed",
-        "Activity": "Idle",
-        "TardisDroneUuid": None,
-        "cpu_ratio": "0.125",
-        "memory_ratio": "0.125",
-    },
-}
+CONDOR_STATUS_RETURN_DICT = MappingProxyType(
+    {
+        "test": {
+            "Machine": "test",
+            "Name": "slot1@test",
+            "State": "Unclaimed",
+            "Activity": "Idle",
+            "TardisDroneUuid": None,
+            "cpu_ratio": "0.9",
+            "memory_ratio": "0.8",
+        },
+        "test_drain": {
+            "Machine": "test_drain",
+            "Name": "slot1@test",
+            "State": "Drained",
+            "Activity": "Retiring",
+            "TardisDroneUuid": None,
+            "cpu_ratio": "0.9",
+            "memory_ratio": "0.8",
+        },
+        "test_drained": {
+            "Machine": "test_drained",
+            "Name": "slot1@test",
+            "State": "Drained",
+            "Activity": "Idle",
+            "TardisDroneUuid": None,
+            "cpu_ratio": "0.9",
+            "memory_ratio": "0.8",
+        },
+        "test_owner": {
+            "Machine": "test_owner",
+            "Name": "slot1@test",
+            "State": "Owner",
+            "Activity": "Idle",
+            "TardisDroneUuid": None,
+            "cpu_ratio": "0.9",
+            "memory_ratio": "0.8",
+        },
+        "test_uuid": {
+            "Machine": "test_uuid_plus",
+            "Name": "slot1@test_uuid@test",
+            "State": "Unclaimed",
+            "Activity": "Idle",
+            "TardisDroneUuid": "test_uuid",
+            "cpu_ratio": "0.9",
+            "memory_ratio": "0.8",
+        },
+        "test_undefined": {
+            "Machine": "test_undefined",
+            "Name": "slot1@test",
+            "State": "Unclaimed",
+            "Activity": "Idle",
+            "TardisDroneUuid": None,
+            "cpu_ratio": None,
+            "memory_ratio": "0.8",
+        },
+        "test_error": {
+            "Machine": "test_error",
+            "Name": "slot1@test",
+            "State": "Unclaimed",
+            "Activity": "Idle",
+            "TardisDroneUuid": None,
+            "cpu_ratio": "error",
+            "memory_ratio": "0.8",
+        },
+        "exoscale-26d361290f": {
+            "Machine": "exoscale-26d361290f",
+            "Name": "slot1@exoscale-26d361290f",
+            "State": "Unclaimed",
+            "Activity": "Idle",
+            "TardisDroneUuid": None,
+            "cpu_ratio": "0.125",
+            "memory_ratio": "0.125",
+        },
+    }
+)
 
 CONDOR_STATUS_GRACEFUL_RETURN = (
     ""  # worst case no resources are displayed after collector restart
@@ -505,7 +507,7 @@ class TestHTCondorAdapter(TestCase):
         ro_cached_data = MappingProxyType({})
 
         self.assertDictEqual(
-            CONDOR_STATUS_RETURN_DICT,
+            dict(CONDOR_STATUS_RETURN_DICT),
             asyncio.run(
                 htcondor_status_updater(
                     self.config.BatchSystem.options,
@@ -552,7 +554,7 @@ class TestHTCondorAdapter(TestCase):
 
         # check that no resources have been deleted and cached data is used
         self.assertDictEqual(
-            CONDOR_STATUS_RETURN_DICT,
+            dict(CONDOR_STATUS_RETURN_DICT),
             asyncio.run(
                 htcondor_status_updater(
                     self.config.BatchSystem.options,
@@ -595,7 +597,7 @@ class TestHTCondorAdapter(TestCase):
 
         # check that no resources have been deleted and cached data is used
         self.assertDictEqual(
-            CONDOR_STATUS_RETURN_DICT,
+            dict(CONDOR_STATUS_RETURN_DICT),
             asyncio.run(
                 htcondor_status_updater(
                     self.config.BatchSystem.options,
