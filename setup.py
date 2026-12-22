@@ -52,7 +52,6 @@ setup(
         "Topic :: Scientific/Engineering :: Physics",
         "Topic :: Utilities",
         "Framework :: AsyncIO",
-        "License :: OSI Approved :: MIT License",
         "Programming Language :: Python :: 3.10",
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
@@ -76,6 +75,7 @@ setup(
             "tardis = tardis.configuration.configuration:Configuration"
         ],
     },
+    license_expression="MIT",
     keywords=package_about["__keywords__"],
     packages=find_packages(exclude=["tests"]),
     python_requires=">=3.10",
@@ -116,9 +116,7 @@ setup(
             *TESTS_REQUIRE,
         ],
     },
-    tests_require=list(TESTS_REQUIRE),
     zip_safe=False,
-    test_suite="tests",
     project_urls={
         "Bug Reports": "https://github.com/matterminers/tardis/issues",
         "Source": "https://github.com/matterminers/tardis",
