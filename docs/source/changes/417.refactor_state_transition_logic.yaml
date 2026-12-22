@@ -1,0 +1,12 @@
+category: changed
+summary: "Refactor the state transition logic of the drones"
+description: |
+  Drone states now collect all information needed for a transition in a ``task_pipeline``, whose
+  tasks run concurrently, and select the next state in ``transition_logic``. Side effects, such
+  as stopping or terminating a resource, are performed in ``on_leave``. All tasks of a state are
+  now always executed, whereas previously a task could end the processing early, e.g. if the
+  demand of a drone is zero. If no transition is defined for the collected results,
+  ``TardisInvalidStateTransition`` is raised. The module ``tardis.utilities.pipeline`` with
+  ``PipelineProcessor`` and ``StopProcessing`` has been removed.
+pull requests:
+- 417

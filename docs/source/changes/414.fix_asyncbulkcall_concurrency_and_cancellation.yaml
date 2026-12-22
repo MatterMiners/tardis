@@ -1,0 +1,10 @@
+category: fixed
+summary: "Fix stuck bulk executions in ``AsyncBulkCall``"
+description: |
+  A bulk execution did not free its slot when it was done, so an ``AsyncBulkCall`` with a
+  ``concurrent`` limit stopped executing tasks once the limit had been reached. The site
+  adapters of TARDIS do not set such a limit. Also, if one task of a bulk was cancelled, the
+  remaining tasks of the same bulk never received their results. In addition, the internal
+  state is now kept separately for each event loop.
+pull requests:
+- 414
