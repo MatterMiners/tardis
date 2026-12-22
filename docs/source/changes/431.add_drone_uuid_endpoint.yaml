@@ -1,0 +1,8 @@
+category: added
+summary: "Add REST API endpoint to look up the drone UUID of a remote resource"
+description: |
+  The new endpoint ``GET /resources/{remote_resource_uuid}/drone_uuid`` returns the
+  ``drone_uuid`` that belongs to a given ``remote_resource_uuid``. It requires the scope
+  ``resources:get`` and answers with 404 if no matching drone is found.
+pull requests:
+- 431

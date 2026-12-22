@@ -1,4 +1,4 @@
-.. Created by changelog.py at 2026-12-14, command
+.. Created by changelog.py at 2026-12-22, command
    '/Users/giffler/.cache/pre-commit/repoojtbdlhs/py_env-python3.14/bin/changelog docs/source/changes compile --categories Added Changed Fixed Security Deprecated --output=docs/source/changelog.rst'
    based on the format of 'https://keepachangelog.com/'
 
@@ -6,12 +6,13 @@
 CHANGELOG
 #########
 
-[Unreleased] - 2026-12-14
+[Unreleased] - 2026-12-22
 =========================
 
 Added
 -----
 
+* Add REST API endpoint to look up the drone UUID of a remote resource
 * Add unit tests for the entry points registered in setup.py
 * Add support for Python 3.14
 
@@ -19,6 +20,7 @@ Changed
 -------
 
 * Migrate TARDIS to pydantic 2
+* Refactor the state transition logic of the drones
 * Remove the uvicorn KeyboardInterrupt workaround of the REST API
 * REST API users are stored in a database and managed with the new ``tardis-rest-admin`` CLI
 
@@ -26,8 +28,10 @@ Fixed
 -----
 
 * Terminate drones whose jobs keep running after being suspended
+* Fix stuck bulk executions in ``AsyncBulkCall``
 * Fix crash of TARDIS when condor_rm reports a job as already marked for removal
 * Resolved `sqlite3` datetime deprecation and maintained legacy string formatting
+* Prevent logins to the REST API from blocking the event loop
 
 [0.9.1] - 2026-12-11
 ====================
